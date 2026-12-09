@@ -74,7 +74,9 @@ Con Vercel Pro o un servidor propio, el cron externo se reemplaza por el del alo
 ### Stack
 Next.js, React, TypeScript, Neon + Prisma (adapter Neon), Better Auth, Tailwind, React Hook Form + Zod, Resend + React Email, Vitest, Playwright, Sentry. Nuevo respecto de OL: PWA + `web-push`, TanStack Table, Recharts, ExcelJS.
 
-Versiones de referencia en OL: Next 16.4, React 19.3, Prisma 6.19, Better Auth 1.7, Tailwind 4, Zod 4, React Hook Form 7, Resend 6, Vitest 5, Playwright 1.65, Sentry 11. Confirmar versiones y compatibilidad antes de instalar. Leer la documentación de Next en `node_modules/next/dist/docs/` (esta versión tiene cambios).
+Versiones de referencia en OL: Next 16.4, React 19.3, Prisma 6.19, Better Auth 1.7, Tailwind 4, Zod 4, React Hook Form 7, Resend 6, Vitest 5, Playwright 1.65, Sentry 11. 
+Versiones confirmadas en npm el 9/12/2026 (Node 22.20, pnpm 12.15 en esta máquina): Next 16.5.1, React/React DOM 19.3.1, TypeScript 7.0.2, Prisma CLI 8.0.0-rc.42 (`latest` es un release candidate; la serie estable previa es 7.10.1 con `@prisma/client` 7.10.1), Better Auth 1.7.30, Tailwind 4.3.5, React Hook Form 7.93.0, Zod 4.6.7, Resend 6.43.0, Vitest 5.1.2, Playwright 1.65.2, Sentry 11.25.0, web-push 4.0.0, TanStack Table 9.3.1, Recharts 3.11.3, ExcelJS 4.4.0.
+Decisiones al instalar (etapa 2): fijar Prisma en 7.10.x estable, no el RC 8 (la 6.19 de OL queda atrás; revisar que el adapter de Neon funcione en 7). TanStack Table pasó a la 9 (cambia la API respecto de la 8): leer su guía antes de usarla. Confirmar compatibilidad entre las demás al hacer el primer `pnpm install`. Leer la documentación de Next en `node_modules/next/dist/docs/` (esta versión tiene cambios).
 
 ### Pruebas
 - Vitest: servicios de dinero y stock (costo promedio, prorrateo, comisiones, calculadora, devoluciones, saldo a favor, firma HMAC, outbox).

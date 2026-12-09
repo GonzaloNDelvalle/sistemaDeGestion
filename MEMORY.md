@@ -1,7 +1,7 @@
 # Memoria del proyecto
 
 Resumen corto para retomar sin releer todo. Actualizar al terminar cada sesión de trabajo.
-Última actualización: 4/12/2026.
+Última actualización: 9/12/2026.
 
 ## Qué es
 Sistema de gestión propio (stock, ventas, costos, ganancias, calculadora de precios) que funciona solo o conectado a una web. Una instalación por cliente, mismo código, todo configurable (nada de OL fijo en el código).
@@ -40,7 +40,7 @@ Hecho:
 Pendiente de la etapa 0:
 - [ ] Crear proyecto en Vercel y base en Neon (gratis).
 - [ ] Cuenta en el cron externo (cron-job.org).
-- [ ] Confirmar versiones de dependencias antes de instalar.
+- [x] Versiones confirmadas (9/12/2026, detalle en `docs/plan.md`): usar Prisma 7.10.x estable (el `latest` 8 es RC); TanStack Table ahora es 9 (API nueva).
 - [ ] Remoto en GitHub (si se quiere).
 
 Siguientes etapas: 1 Diseño (prototipo de Inicio, Venta, Stock y Calculadora) → 2 Base y carga → 3 Stock y ventas → 4 Conector OL → 5 Costos y calculadora → 6 Ganancias → 7 Alertas y celular → 8 Puesta en marcha.
