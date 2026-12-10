@@ -87,6 +87,8 @@ Decisiones al instalar (etapa 2): fijar Prisma en 7.10.x estable, no el RC 8 (la
 Inicio, Venta (local e Instagram), Stock, Productos, Clientas, Cambios y devoluciones, Compras, Gastos, Calculadora, Ganancias, Importar, Ajustes.
 Prioridad notebook. En celular: inicio, venta, stock, calculadora, ajustes y resumen de ganancias.
 
+Criterio de diseño (9/12/2026): **escritorio primero**, porque la dueña trabaja sobre todo en notebook (carga, productos, importar, compras, reportes). El celular es una **app complementaria** con un subconjunto de pantallas pensado para el pulgar (consultar y vender rápido, alertas, calculadora), no la web de escritorio achicada. Mismos datos, reglas y componentes; distinta disposición. Botones táctiles de al menos 44 px en las dos versiones.
+
 ## 6. Calculadora
 `precio = costo unitario total / (1 − % cargos sobre la venta − % margen deseado)`.
 Incluye modo inverso (margen a partir de un precio), precio mínimo sin pérdida, cuotas, descuentos y comisiones por canal y medio de pago. Usa el costo de reposición.

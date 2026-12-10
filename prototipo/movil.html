@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Móvil · Prototipo del sistema de gestión</title>
+<link rel="stylesheet" href="estilos.css">
+<style>
+  /* App complementaria para el celular: se usa con el pulgar. Escala compacta, todo toque de al menos 44 px. */
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 14px; }
+  .proto { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .proto select { width: auto; padding: 4px 8px; font-size: 12px; min-height: 0; }
+  #phone { --radius: 18px; width: min(390px, 100%); height: min(800px, calc(100vh - 56px)); display: flex; flex-direction: column; overflow: hidden; position: relative; border-radius: 38px; border: 8px solid #1d1611; background: linear-gradient(135deg, #faf7f2, #efe6d8); box-shadow: 0 30px 80px rgba(61, 33, 5, .25); isolation: isolate; }
+  #phone .bgm { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+  #phone .bgm i { position: absolute; border-radius: 50%; filter: blur(50px); }
+  #phone .bgm i:nth-child(1) { width: 280px; height: 280px; left: -80px; top: -60px; background: var(--sand); opacity: .6; }
+  #phone .bgm i:nth-child(2) { width: 260px; height: 260px; right: -90px; top: 38%; background: color-mix(in srgb, var(--brand-2) 70%, white); opacity: .4; }
+  #phone .bgm i:nth-child(3) { width: 240px; height: 240px; left: 10%; bottom: -90px; background: color-mix(in srgb, var(--olive) 60%, white); opacity: .35; }
+  @media (max-width: 480px) { body { padding: 0; } #phone { border: 0; border-radius: 0; height: 100vh; width: 100%; } .proto { display: none; } }
+
+  header.bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px 6px; position: relative; z-index: 5; }
+  header.bar b { color: var(--brand); font-size: 15px; display: block; line-height: 1.15; } header.bar span.c { font-size: 11px; color: var(--muted); }
+  header.bar .sp { flex: 1; }
+  .ib { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--glass-strong); color: var(--brand); cursor: pointer; display: grid; place-items: center; position: relative; font-size: 16px; flex: none; }
+  .ib .n { position: absolute; top: 1px; right: 1px; background: var(--bad); color: #fff; border-radius: 99px; min-width: 16px; height: 16px; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  #alertPanel { position: absolute; right: 12px; top: 60px; width: min(280px, 86%); padding: 12px; z-index: 20; background: rgba(255, 252, 247, .98); backdrop-filter: none; }
+  #alertPanel[hidden] { display: none; }
+
+  main { flex: 1; overflow-y: auto; padding: 4px 14px 96px; display: grid; grid-auto-rows: min-content; gap: 10px; align-content: start; scrollbar-width: none; }
+  main::-webkit-scrollbar { display: none; }
+  h1 { font-size: 20px; margin: 2px 0 0; letter-spacing: -.01em; } h2 { font-size: 13px; margin: 0 0 6px; font-weight: 650; }
+  .card { padding: 14px; } .card.sm { padding: 10px 12px; }
+  .big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; } .mid { font-size: 18px; font-weight: 700; }
+  .eyebrow { font-size: 10.5px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .m-btn { min-height: 46px; border-radius: 14px; font-weight: 600; width: 100%; }
+  .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .act { min-height: 56px; display: grid; place-items: center; gap: 0; border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass-strong); cursor: pointer; font-size: 11.5px; font-weight: 600; padding: 6px 4px; }
+  .act b { font-size: 17px; font-weight: 400; } .act:active { transform: scale(.96); }
+  .act.main { background: var(--brand); color: var(--brand-ink); }
+  .list { list-style: none; margin: 0; padding: 0; } .list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(61, 33, 5, .07); min-height: 44px; } .list li:last-child { border: 0; }
+  .list .sub { display: block; font-size: 11.5px; color: var(--muted); }
+
+  /* Barra inferior flotante con vidrio */
+  nav.tabs { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 15; display: flex; gap: 2px; padding: 5px; border-radius: 26px; background: rgba(255, 255, 255, .5); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); border: 1px solid rgba(255, 255, 255, .75); box-shadow: 0 10px 30px rgba(61, 33, 5, .18); }
+  nav.tabs button { flex: 1; min-height: 46px; border: 0; background: none; border-radius: 20px; cursor: pointer; display: grid; place-items: center; font-size: 10px; color: var(--muted); padding: 3px 0; transition: background .2s, color .2s; }
+  nav.tabs button b { font-size: 16px; font-weight: 400; line-height: 1.15; }
+  nav.tabs button.on { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+
+  .chip { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--glass-line); background: var(--glass-strong); cursor: pointer; white-space: nowrap; font-size: 13px; }
+  .chip.on { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; } .chips::-webkit-scrollbar { display: none; }
+  .chips.wrap { flex-wrap: wrap; margin: 0; padding: 0; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: rgba(61, 33, 5, .08); border-radius: 14px; padding: 3px; }
+  .seg button { min-height: 40px; border: 0; background: none; border-radius: 11px; cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; }
+  .seg button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
+  input, select { min-height: 44px; font-size: 15px; }
+  input[type=range] { padding: 0; }
+  label { font-size: 12px; }
+
+  /* Venta: tarjetas de producto en grilla */
+  .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pcard { padding: 12px; text-align: left; cursor: pointer; display: grid; gap: 6px; min-height: 96px; align-content: space-between; position: relative; }
+  .pcard:active { transform: scale(.97); }
+  .pcard strong { font-size: 14px; line-height: 1.2; } .pcard .dots { display: flex; gap: 4px; } .pcard .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+  .pcard .badge { position: absolute; top: 8px; right: 8px; background: var(--brand); color: var(--brand-ink); border-radius: 99px; min-width: 22px; height: 22px; font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0 6px; }
+  .vrow { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-height: 52px; border-bottom: 1px solid rgba(61, 33, 5, .07); } .vrow:last-child { border: 0; }
+  .vrow .sw { width: 18px; height: 18px; margin: 0; flex: none; }
+  .qty { display: inline-flex; align-items: center; gap: 2px; } .qty button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--glass-line); background: var(--glass-strong); font-size: 18px; cursor: pointer; } .qty button:disabled { opacity: .35; } .qty strong { min-width: 22px; text-align: center; }
+  .cartbar { position: absolute; left: 14px; right: 14px; bottom: 80px; z-index: 12; }
+  .cartbar .btn { box-shadow: 0 8px 22px rgba(61, 33, 5, .3); }
+
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 96px; } .bars i { flex: 1; background: rgba(61, 33, 5, .2); border-radius: 4px 4px 2px 2px; position: relative; } .bars i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--brand-2); border-radius: 4px 4px 2px 2px; } .bars i.cur { background: rgba(61, 33, 5, .35); }
+
+  /* Ajustes: filas compactas con el control a la derecha */
+  .setrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid rgba(61, 33, 5, .07); font-size: 14px; color: var(--ink); } .setrow:last-of-type { border: 0; }
+  .setrow > span:first-child { flex: 1; min-width: 0; }
+  .setrow .hint { display: block; font-size: 11.5px; color: var(--muted); }
+  .setrow input.mini { width: 78px; min-height: 40px; text-align: right; padding: 6px 10px; flex: none; }
+  /* Interruptor estilo iOS: perilla con animación suave y color de acento al encender */
+  .switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 99px; background: rgba(120, 112, 104, .32); position: relative; cursor: pointer; flex: none; padding: 0; border: 0; min-height: 0; transition: background-color .3s cubic-bezier(.4, 0, .2, 1); -webkit-tap-highlight-color: transparent; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .25), 0 1px 1px rgba(0, 0, 0, .16); transition: transform .3s cubic-bezier(.34, 1.4, .64, 1), width .2s; }
+  .switch:active::after { width: 32px; }
+  .switch:checked { background: var(--brand-2); }
+  .switch:checked::after { transform: translateX(20px); }
+  .switch:checked:active::after { transform: translateX(15px); }
+  .switch:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 3px; }
+  /* Pantalla de inicio: logo centrado sobre el color de marca, máximo 1,5 s */
+  #splash { position: absolute; inset: 0; z-index: 100; background: var(--brand); display: grid; place-items: center; align-content: center; gap: 14px; color: var(--brand-ink); animation: splashOut .35s ease 1.15s forwards; }
+  #splash .logo { width: 84px; height: 84px; border-radius: 26px; border: 2px solid rgba(250, 247, 242, .55); display: grid; place-items: center; font-size: 30px; font-weight: 700; letter-spacing: .02em; animation: splashIn .7s cubic-bezier(.22, 1, .36, 1) both; }
+  #splash .nm { font-size: 17px; font-weight: 600; letter-spacing: .02em; animation: splashIn .7s cubic-bezier(.22, 1, .36, 1) .08s both; }
+  @keyframes splashIn { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
+  @keyframes splashOut { to { opacity: 0; visibility: hidden; } }
+  .setnote { font-size: 11.5px; color: var(--muted); margin: 4px 0 0; }
+
+  dialog.sheet { margin: auto 0 0; width: 100%; max-width: none; border-radius: 24px 24px 0 0; max-height: 84%; overflow-y: auto; padding: 16px 16px 18px; scrollbar-width: none; }
+  dialog.sheet h2 { font-size: 16px; margin: 0; }
+  #phone dialog { position: absolute; left: 0; right: 0; bottom: 0; top: auto; margin: 0; z-index: 30; box-shadow: 0 0 0 100vmax rgba(29, 22, 17, .35); }
+  .ok { text-align: center; } .tick { width: 52px; height: 52px; border-radius: 50%; background: rgba(63, 107, 58, .15); color: var(--ok); font-size: 26px; display: grid; place-items: center; margin: 2px auto 8px; }
+  .toast { position: absolute; bottom: 84px; z-index: 60; font-size: 13px; }
+  body.seller .owner-only { display: none !important; }
+</style>
+</head>
+<body>
+<div class="proto"><span>Solo prototipo · ver como</span><select id="role" aria-label="Ver como"><option value="owner">Dueña</option><option value="seller">Vendedora</option></select></div>
+<div id="phone">
+  <div class="bgm"><i></i><i></i><i></i></div>
+  <header class="bar"><div><b id="brandName">OL. Indumenti</b><span class="c" id="crumb">Inicio</span></div><div class="sp"></div>
+    <button class="ib" id="bell" aria-label="Alertas" aria-expanded="false">🔔<span class="n" id="bellN">2</span></button><div class="avatar" aria-hidden="true">L</div></header>
+  <div id="alertPanel" class="glass" hidden role="region" aria-label="Alertas"></div>
+  <main id="view"></main>
+  <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+  <div class="toast" id="toast" role="status"></div>
+  <div id="splash" aria-hidden="true"><div class="logo" id="splashLogo">OL</div><div class="nm" id="splashName">OL. Indumenti</div></div>
+</div>
+<script src="datos.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const tabs = [['home', 'Inicio', '⌂'], ['sale', 'Venta', '＄'], ['stock', 'Stock', '▤'], ['calc', 'Calcular', '≈', 1], ['profit', 'Ganancia', '↗', 1], ['settings', 'Ajustes', '⚙', 1]];
+const state = { screen: 'home', focus: null };
+const views = {};
+const num = x => +String(x).replace(',', '.') || 0;
+const dlg = () => $('#sheet') || Object.assign($('#phone').appendChild(document.createElement('dialog')), { id: 'sheet', className: 'glass-dlg sheet' });
+const toastM = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastM.h); toastM.h = setTimeout(() => t.classList.remove('on'), 2200); };
+window.toast = toastM;
+const seller = () => document.body.classList.contains('seller');
+
+function renderTabs() {
+  $('#tabs').innerHTML = tabs.filter(t => !(t[3] && seller())).map(t => `<button class="${state.screen === t[0] ? 'on' : ''}" data-go="${t[0]}" aria-label="${t[1]}"><b aria-hidden="true">${t[2]}</b>${t[1]}</button>`).join('');
+}
+function render() {
+  const v = $('#view'), same = v.dataset.s === state.screen, top = v.scrollTop;
+  $('#phone').classList.toggle('noanim', same);
+  v.innerHTML = views[state.screen](); v.dataset.s = state.screen;
+  [...v.children].forEach(c => { if (!c.classList.contains('cartbar')) c.classList.add('rv'); });
+  v.scrollTop = same ? top : 0;
+  revealInit(v); // aparición al scrollear, igual que en escritorio
+  $('#crumb').textContent = tabs.find(t => t[0] === state.screen)[1]; renderTabs(); renderAlerts();
+  const f = state.focus; if (f) { const el = document.getElementById(f); if (el) { el.focus(); try { const l = el.value.length; el.setSelectionRange(l, l); } catch (_) { } } state.focus = null; }
+}
+const keep = id => { state.focus = id; };
+function go(id) { state.screen = id; $('#alertPanel').hidden = true; render(); }
+
+/* Alertas: mismo contenido que en escritorio */
+function alertItems() { return [['Venta web pagada', 'W-0092 · hace 6 h', 'Nueva', 'ok'], ...(seller() ? [] : [['Margen bajo', 'Jean mom', 'Revisar', 'warn']])]; }
+function renderAlerts() {
+  const a = alertItems(); $('#bellN').textContent = a.length;
+  $('#alertPanel').innerHTML = `<div class="eyebrow" style="margin-bottom:4px">Alertas</div><ul class="list">${a.map(x => `<li><span><strong>${x[0]}</strong><span class="sub">${x[1]}</span></span><span class="tag ${x[3]}">${x[2]}</span></li>`).join('')}</ul>`;
+}
+$('#bell').onclick = () => { const p = $('#alertPanel'); p.hidden = !p.hidden; $('#bell').setAttribute('aria-expanded', !p.hidden); };
+
+/* ===== Inicio ===== */
+views.home = function () {
+  const c = charts.day, w = 300, h = 56, mx = Math.max(...c.today, ...c.prev);
+  const path = a => a.map((v, i) => (i ? 'L' : 'M') + (i * w / (a.length - 1)).toFixed(1) + ' ' + (h - 4 - v / mx * (h - 10)).toFixed(1)).join(' ');
+  const low = variants.filter(v => v.stock <= v.min).slice(0, 3), pending = returnsLog.filter(r => r.status === 'pending').length;
+  const todayRev = sales.reduce((a, s) => a + s.total, 0), gain = todayRows().reduce((a, r) => r.cost != null ? a + r.rev - r.cost - r.fee : a, 0);
+  return `
+  <h1>Buenas tardes, Lu</h1>
+  <section class="card glass brand"><div class="eyebrow">Vendido hoy</div><div class="big num">${ars(todayRev)}</div><div class="small muted">▲ ${c.delta}% ${c.cmp}</div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:56px;margin-top:6px" role="img" aria-label="Ventas de hoy contra ayer"><path d="${path(c.prev)}" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-dasharray="4 4"/><path d="${path(c.today)}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></section>
+  <div class="acts"><button class="act main" data-go="sale"><b>＄</b>Nueva venta</button><button class="act" data-go="stock"><b>▤</b>Stock</button><button class="act owner-only" data-go="calc"><b>≈</b>Calcular</button></div>
+  <div class="grid2"><section class="card sm glass owner-only"><div class="eyebrow">Ganancia hoy</div><div class="mid num">${ars(gain)}</div><div class="small muted">con costo</div></section>
+    <section class="card sm glass"><div class="eyebrow">Ventas</div><div class="mid num">${sales.length}</div><div class="small muted">ticket ${ars(todayRev / sales.length)}</div></section></div>
+  <section class="card glass"><h2>Stock para reponer</h2><ul class="list">${low.map(v => { const s = stockStatus(v); return `<li><span><strong>${v.name}</strong><span class="sub">${v.size} · ${v.color} · quedan ${v.stock}</span></span><span class="tag ${s[1]}">${s[0]}</span></li>`; }).join('') || '<li class="muted">Todo en orden.</li>'}</ul></section>
+  <section class="card glass"><h2>Últimas ventas</h2><ul class="list">${sales.slice(0, 4).map(s => `<li><span><strong>${s.n}</strong><span class="sub">${s.ch} · ${s.t} · ${s.pay}</span></span><strong class="num">${ars(s.total)}</strong></li>`).join('')}</ul></section>
+  ${pending ? `<section class="card sm glass"><strong>${pending} para recibir y revisar</strong><span class="small muted" style="display:block">Devoluciones y cambios: se resuelven desde la computadora.</span></section>` : ''}`;
+};
+
+/* ===== Venta: productos agrupados, el talle y color se eligen al tocar ===== */
+const V = { ch: 'Local', q: '', cat: 'Todo', cart: [], pay: 'cash', err: '' };
+const pays = () => payMethods.filter(p => p.id !== 'balance' && !(p.localOnly && V.ch !== 'Local'));
+const unit = (v, p) => p.lista && !v.noSur ? listPrice(effCash(v), false) : effCash(v);
+const vOf = sku => variants.find(v => v.sku === sku);
+const cartTotal = () => { const p = payMethods.find(x => x.id === V.pay); return V.cart.reduce((a, l) => a + unit(vOf(l.sku), p) * l.q, 0); };
+const cartN = () => V.cart.reduce((a, l) => a + l.q, 0);
+const inCart = sku => (V.cart.find(l => l.sku === sku) || {}).q || 0;
+const catsList = () => ['Todo', ...new Set(variants.filter(v => !(meta[v.name] || {}).archived).map(v => v.cat))];
+function setQty(sku, q) { const v = vOf(sku); q = Math.max(0, Math.min(v.stock, q)); V.cart = V.cart.filter(l => l.sku !== sku); if (q) V.cart.push({ sku, q }); }
+views.sale = function () {
+  const names = [...new Set(variants.filter(v => !(meta[v.name] || {}).archived).map(v => v.name))].filter(n => {
+    const vs = variants.filter(v => v.name === n), q = V.q.toLowerCase();
+    return (V.cat === 'Todo' || vs[0].cat === V.cat) && (!q || (n + ' ' + vs.map(v => v.size + ' ' + v.color).join(' ')).toLowerCase().includes(q)); });
+  return `
+  <div class="seg" role="group" aria-label="Canal">${['Local', 'Instagram'].map(c => `<button class="${V.ch === c ? 'on' : ''}" data-ch="${c}">${c}</button>`).join('')}</div>
+  <input id="vq" value="${V.q}" placeholder="Buscar prenda" autocomplete="off" aria-label="Buscar prenda">
+  <div class="chips" role="group" aria-label="Categoría">${catsList().map(c => `<button class="chip ${V.cat === c ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div>
+  <div class="pgrid">${names.map(n => { const vs = variants.filter(v => v.name === n), tot = vs.reduce((a, v) => a + v.stock, 0), min = Math.min(...vs.map(effCash)), inC = vs.reduce((a, v) => a + inCart(v.sku), 0);
+    return `<button class="card glass pcard" data-prod="${n}" ${tot ? '' : 'style="opacity:.55"'}>${inC ? `<span class="badge">${inC}</span>` : ''}<strong>${n}</strong><span class="dots">${[...new Set(vs.map(v => v.hex))].map(h => `<i style="background:${h}"></i>`).join('')}</span><span class="small"><strong class="num">${vs.length > 1 && new Set(vs.map(effCash)).size > 1 ? 'desde ' : ''}${ars(min)}</strong><span class="muted" style="display:block;font-size:11.5px">${tot ? tot + ' en stock' : 'agotado'}</span></span></button>`; }).join('') || '<p class="muted" style="grid-column:1/-1">No hay resultados.</p>'}</div>
+  ${V.cart.length ? `<div class="cartbar"><button class="btn primary m-btn" data-cart="1">Ver venta · ${cartN()} · ${ars(cartTotal())}</button></div>` : ''}`;
+};
+function openProduct(name) {
+  const d = dlg(), vs = variants.filter(v => v.name === name), p = payMethods.find(x => x.id === V.pay);
+  d.innerHTML = `<div class="row"><h2>${name}</h2><span class="muted small">${vs[0].cat}</span></div><p class="muted small" style="margin:2px 0 4px">Elegí talle y color y la cantidad.</p>
+    ${vs.map(v => { const q = inCart(v.sku); return `<div class="vrow"><i class="sw" style="background:${v.hex}"></i><span style="flex:1;min-width:0"><strong>${v.size} · ${v.color}</strong><span class="muted" style="display:block;font-size:11.5px">${ars(effCash(v))} · ${v.stock ? 'quedan ' + v.stock : 'agotado'}</span></span>
+      <span class="qty"><button data-pq="${v.sku}:-1" aria-label="Menos" ${q ? '' : 'disabled'}>−</button><strong>${q}</strong><button data-pq="${v.sku}:1" aria-label="Más" ${q >= v.stock ? 'disabled' : ''}>+</button></span></div>`; }).join('')}
+    <button class="btn primary m-btn" data-sclose="1" style="margin-top:10px">Listo</button>`;
+  if (!d.open) d.show();
+}
+function openCart() {
+  const d = dlg();
+  if (!pays().some(x => x.id === V.pay)) V.pay = 'cash';
+  const pm = payMethods.find(x => x.id === V.pay);
+  d.innerHTML = `<h2>Venta · ${V.ch}</h2>
+    <ul class="list" style="margin-top:4px">${V.cart.map(l => { const v = vOf(l.sku); return `<li><span><strong>${v.name}</strong><span class="sub">${v.size} · ${v.color} · ${ars(unit(v, pm))} c/u</span></span><span class="qty"><button data-q="${l.sku}:-1" aria-label="Menos">−</button><strong>${l.q}</strong><button data-q="${l.sku}:1" aria-label="Más" ${l.q >= v.stock ? 'disabled' : ''}>+</button></span></li>`; }).join('')}</ul>
+    <div class="eyebrow" style="margin:8px 0 6px">¿Cómo paga?</div><div class="chips wrap">${pays().map(m => `<button class="chip ${V.pay === m.id ? 'on' : ''}" data-pay="${m.id}">${m.label.replace(' (solo local)', '')}</button>`).join('')}</div>
+    <p class="setnote">${pm.lista ? `Se cobra el precio de lista (+${SURCHARGE}%).` : 'Precio efectivo / transferencia.'}</p>
+    <div class="row" style="margin:12px 0"><span class="eyebrow">Total</span><span class="big num">${ars(cartTotal())}</span></div>
+    <div class="grid2"><button class="btn m-btn" data-sclose="1">Seguir agregando</button><button class="btn primary m-btn" data-confirm="1">Confirmar</button></div>`;
+  if (!d.open) d.show();
+}
+function confirmSale() {
+  if (!V.cart.length) return;
+  const p = payMethods.find(x => x.id === V.pay), total = cartTotal(), key = V.ch === 'Local' ? 'L' : 'IG', n = key + '-' + String(nextNum[key]++).padStart(4, '0'), base = V.cart.reduce((a, l) => a + effCash(vOf(l.sku)) * l.q, 0);
+  const who = seller() ? 'Vendedora' : 'Lu';
+  V.cart.forEach(l => { const v = vOf(l.sku); v.stock -= l.q; if (v.sync) v.web = v.stock; movements.push({ sku: v.sku, type: 'VENTA', delta: -l.q, after: v.stock, user: who, date: 'hoy ' + new Date().toTimeString().slice(0, 5), ref: n }); });
+  sales.unshift({ n, ch: V.ch, t: new Date().toTimeString().slice(0, 5), total, pay: p.label.replace(' (solo local)', ''), cust: null, lines: V.cart.map(l => { const v = vOf(l.sku); return { sku: v.sku, name: v.name, size: v.size, color: v.color, q: l.q, paid: round(total * effCash(v) * l.q / base) }; }) });
+  const items = V.cart.map(l => l.q + '× ' + vOf(l.sku).name).join(', '); const ch = V.ch; V.cart = []; V.pay = 'cash'; V.q = '';
+  const d = dlg(); d.innerHTML = `<div class="ok"><div class="tick">✓</div><h2>Venta ${n} registrada</h2><p class="muted small" style="margin:2px 0 8px">${ch} · ${p.label.replace(' (solo local)', '')}</p><div class="mid num">${ars(total)}</div><p class="small muted">${items}</p>
+    ${ch === 'Instagram' ? '<p class="small"><span class="tag ok">Confirmada con la web</span></p>' : ''}<div class="grid2" style="margin-top:12px"><button class="btn m-btn" data-sclose="1" data-go="home">Ir al Inicio</button><button class="btn primary m-btn" data-sclose="1">Nueva venta</button></div></div>`;
+  render();
+}
+
+/* ===== Stock ===== */
+const ST = { q: '', f: 'all' };
+views.stock = function () {
+  const list = variants.filter(v => !(meta[v.name] || {}).archived && (ST.q === '' || (v.name + ' ' + v.size + ' ' + v.color + ' ' + v.sku).toLowerCase().includes(ST.q.toLowerCase())) && (ST.f === 'all' || (ST.f === 'low' && v.stock > 0 && v.stock <= v.min) || (ST.f === 'out' && v.stock <= 0)));
+  const nLow = variants.filter(v => v.stock > 0 && v.stock <= v.min).length, nOut = variants.filter(v => v.stock <= 0).length;
+  return `
+  <input id="sq" value="${ST.q}" placeholder="Buscar por nombre, talle, color o SKU" autocomplete="off" aria-label="Buscar en el stock">
+  <div class="chips">${[['all', 'Todo'], ['low', 'Bajo · ' + nLow], ['out', 'Agotado · ' + nOut]].map(([k, l]) => `<button class="chip ${ST.f === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
+  <section class="card glass" style="padding:4px 14px"><ul class="list">${list.map(v => { const s = stockStatus(v); return `<li><button data-sk="${v.sku}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;min-height:44px"><i class="sw" style="background:${v.hex};width:16px;height:16px;margin:0;flex:none"></i><span style="flex:1;min-width:0"><strong>${v.name}</strong><span class="sub">${v.size} · ${v.color}</span></span><span style="text-align:right"><strong class="num" style="font-size:16px">${v.stock}</strong><span class="tag ${s[1]}" style="display:block;font-size:10.5px">${s[0]}</span></span></button></li>`; }).join('') || '<li class="muted">No hay resultados.</li>'}</ul></section>`;
+};
+function openStock(sku) {
+  const v = vOf(sku), d = dlg(), s = stockStatus(v), mv = movements.filter(m => m.sku === sku).slice(-3).reverse();
+  d.innerHTML = `<div class="row"><h2>${v.name}</h2><span class="tag ${s[1]}">${s[0]}</span></div><p class="muted small" style="margin:2px 0 8px">${v.size} · ${v.color} · ${v.sku}</p>
+    <div class="grid2"><div class="card sm glass strong"><div class="eyebrow">En stock</div><div class="mid num">${v.stock}</div><div class="small muted">mínimo ${v.min}</div></div><div class="card sm glass strong"><div class="eyebrow">Precio</div><div class="mid num">${ars(effCash(v))}</div><div class="small muted">lista ${ars(listPrice(effCash(v), v.noSur))}</div></div></div>
+    ${v.sync ? `<p class="small" style="margin:8px 0 0">En la web: <strong>${v.web}</strong> ${v.web !== v.stock ? '<span class="tag warn">No coincide</span>' : '<span class="tag ok">Coincide</span>'}</p>` : '<p class="small muted" style="margin:8px 0 0">No se publica en la web.</p>'}
+    <div class="eyebrow" style="margin:12px 0 0">Últimos movimientos</div><ul class="list">${mv.map(m => `<li><span>${m.type}<span class="sub">${m.date} · ${m.ref}</span></span><strong class="num" style="color:${m.delta > 0 ? 'var(--ok)' : m.delta < 0 ? 'var(--bad)' : 'inherit'}">${m.delta > 0 ? '+' : ''}${m.delta}</strong></li>`).join('') || '<li class="muted">Sin movimientos.</li>'}</ul>
+    <div class="grid2" style="margin-top:10px"><button class="btn m-btn" data-sclose="1">Cerrar</button><button class="btn primary m-btn owner-only" data-adj="${sku}">Ajustar stock</button></div>
+    ${seller() ? '<p class="setnote">Solo la dueña puede ajustar el stock.</p>' : ''}`;
+  d.show();
+}
+function openAdjust(sku) {
+  const v = vOf(sku), d = dlg(); let delta = 0;
+  d.innerHTML = `<h2>Ajustar ${v.name} ${v.size} · ${v.color}</h2><p class="muted small" style="margin:2px 0 4px">Ahora hay ${v.stock}. Sumá o restá.</p>
+    <div class="row" style="justify-content:center;margin:4px 0"><span class="qty"><button id="am" aria-label="Restar">−</button><strong id="av" class="mid num" style="min-width:56px">0</strong><button id="ap" aria-label="Sumar">+</button></span></div>
+    <p class="small" id="aq" style="text-align:center;margin:0 0 8px">Quedaría en <strong>${v.stock}</strong></p>
+    <label>Motivo (obligatorio)<input id="ar" placeholder="Ej.: conteo, prenda dañada"></label><p class="err" id="ae" role="alert" style="margin:6px 0"></p>
+    <div class="grid2"><button class="btn m-btn" data-sclose="1">Cancelar</button><button class="btn primary m-btn" id="as">Guardar</button></div>`;
+  const upd = () => { d.querySelector('#av').textContent = (delta > 0 ? '+' : '') + delta; d.querySelector('#aq').innerHTML = `Quedaría en <strong>${v.stock + delta}</strong>`; };
+  d.querySelector('#am').onclick = () => { if (v.stock + delta > 0) { delta--; upd(); } }; d.querySelector('#ap').onclick = () => { delta++; upd(); };
+  d.querySelector('#as').onclick = () => { const r = d.querySelector('#ar').value.trim(); if (!delta) { d.querySelector('#ae').textContent = 'Poné una cantidad distinta de cero.'; return; } if (!r) { d.querySelector('#ae').textContent = 'Poné un motivo.'; return; }
+    v.stock += delta; if (v.sync) v.web = v.stock; movements.push({ sku, type: 'AJUSTE', delta, after: v.stock, user: 'Lu', date: 'hoy ' + new Date().toTimeString().slice(0, 5), ref: r }); d.close(); toastM('Stock ajustado'); render(); };
+  if (!d.open) d.show();
+}
+
+/* ===== Calculadora (dueña) ===== */
+const C = { cost: '', margin: 40, ref: 'cr1', price: '', mode: 'price' };
+views.calc = function () {
+  const cost = num(C.cost), ref = feePlans.find(p => p.id === C.ref), f = ref.fee / 100, m = C.margin / 100;
+  let ef = 0, msg = ''; const fac = p => p.lista ? 1 + SURCHARGE / 100 : 1;
+  if (cost <= 0) msg = 'Cargá el costo de reposición para calcular.'; else if (C.mode === 'price') { if (1 - f - m <= 0) msg = 'Cargos + margen suman 100% o más.'; else ef = Math.ceil(cost / (1 - f - m) / fac(ref) / 100) * 100; } else { ef = num(C.price); if (ef <= 0) msg = 'Poné el precio efectivo / transferencia.'; }
+  const rows = msg ? [] : feePlans.map(p => { const paid = round(ef * fac(p)), net = paid - paid * p.fee / 100 - cost; return { p, paid, net, mg: paid ? net / paid * 100 : 0 }; });
+  return `
+  <div class="seg" role="group" aria-label="Modo">${[['price', 'Calcular precio'], ['eval', 'Evaluar precio']].map(([k, l]) => `<button class="${C.mode === k ? 'on' : ''}" data-cm="${k}">${l}</button>`).join('')}</div>
+  <section class="card glass"><div style="display:grid;gap:10px">
+    <label>Costo de reposición ($)<input id="ccost" type="text" inputmode="decimal" value="${C.cost}" placeholder="Ej.: 20000"></label>
+    ${C.mode === 'price' ? `<label>Margen que querés: <strong class="num" style="color:var(--ink)">${C.margin}%</strong><input id="cmar" type="range" min="5" max="80" value="${C.margin}"></label>
+      <label>Cuando paga con<select id="cref">${feePlans.map(p => `<option value="${p.id}" ${p.id === C.ref ? 'selected' : ''}>${p.label} (${p.fee}%)</option>`).join('')}</select></label>`
+    : `<label>Precio efectivo / transferencia ($)<input id="cpr" type="text" inputmode="decimal" value="${C.price}" placeholder="Ej.: 35000"></label>`}</div></section>
+  ${msg ? `<section class="card sm glass"><p class="muted" style="margin:0">${msg}</p></section>` : `
+  <section class="card glass brand"><div class="eyebrow">${C.mode === 'price' ? 'Precio efectivo / transferencia' : 'Precio evaluado'}</div><div class="big num">${ars(ef)}</div><div class="small muted">Lista (+${SURCHARGE}%): <strong>${ars(round(ef * (1 + SURCHARGE / 100)))}</strong></div></section>
+  <section class="card glass"><h2>Qué te queda según cómo pague</h2><ul class="list">${rows.map(r => { const t = r.mg < 0 ? ['Pierde', 'bad'] : r.mg < LOW_MARGIN ? ['Bajo', 'warn'] : ['OK', 'ok']; return `<li><span><strong>${r.p.label}</strong><span class="sub">paga ${ars(r.paid)} · te queda ${ars(r.net)}</span></span><span style="text-align:right"><strong>${r.mg.toFixed(1)}%</strong><span class="tag ${t[1]}" style="display:block;font-size:10.5px">${t[0]}</span></span></li>`; }).join('')}</ul></section>`}`;
+};
+
+/* ===== Resumen de ganancias (dueña) ===== */
+const G = { p: 7 };
+views.profit = function () {
+  const all = allRows(), inR = (a, b) => all.filter(r => r.d >= addDays(TODAY, -b) && r.d <= addDays(TODAY, -a));
+  const agg = rs => rs.reduce((a, r) => { a.rev += r.rev; a.fee += r.fee; if (r.cost != null) { a.cov += r.rev; a.profit += r.rev - r.cost - r.fee; } return a; }, { rev: 0, fee: 0, cov: 0, profit: 0 });
+  const A = agg(inR(0, G.p - 1)), P = agg(inR(G.p, 2 * G.p - 1)), days = G.p === 1 ? 7 : G.p;
+  const bk = Array.from({ length: days }, (_, i) => { const o = days - 1 - i; return { l: addDays(TODAY, -o), ...agg(inR(o, o)), cur: o === 0 }; }), mx = Math.max(...bk.map(b => b.rev), 1);
+  const cover = A.rev ? Math.round(A.cov / A.rev * 100) : 0, mg = A.cov ? A.profit / A.cov * 100 : 0, dl = P.rev ? Math.round((A.rev / P.rev - 1) * 100) : 0;
+  const byCh = ['Local', 'Instagram', 'Web'].map(c => ({ c, v: inR(0, G.p - 1).filter(r => r.ch === c).reduce((a, r) => a + r.rev, 0) }));
+  return `
+  <div class="chips">${[[1, 'Hoy'], [7, '7 días'], [30, '30 días']].map(([k, l]) => `<button class="chip ${G.p === k ? 'on' : ''}" data-gp="${k}">${l}</button>`).join('')}</div>
+  <section class="card glass brand"><div class="eyebrow">Total vendido</div><div class="big num">${ars(A.rev)}</div><div class="small muted">${dl >= 0 ? '▲' : '▼'} ${Math.abs(dl)}% vs. período anterior</div></section>
+  <div class="grid2"><section class="card sm glass"><div class="eyebrow">Ganancia</div><div class="mid num">${ars(A.profit)}</div><div class="small muted">solo con costo</div></section>
+    <section class="card sm glass"><div class="eyebrow">Margen</div><div class="mid num" style="color:${mg < LOW_MARGIN ? 'var(--warn)' : 'var(--ok)'}">${mg.toFixed(1)}%</div><div class="small muted">cubre el ${cover}%</div></section></div>
+  <section class="card glass"><h2>${G.p === 30 ? 'Últimos 30 días' : 'Últimos 7 días'}</h2><div class="bars" role="img" aria-label="Ventas por día">${bk.map(b => `<i class="${b.cur ? 'cur' : ''}" style="height:${b.rev / mx * 100}%" title="${b.l.getDate()}/${b.l.getMonth() + 1}: ${ars(b.rev)}"><b style="height:${b.rev ? Math.max(0, b.profit) / b.rev * 100 : 0}%"></b></i>`).join('')}</div>
+    <div class="small muted" style="margin-top:8px;font-size:11.5px"><span class="sw" style="background:rgba(61,33,5,.25)"></span>Vendido <span class="sw" style="background:var(--brand-2);margin-left:10px"></span>Ganancia</div></section>
+  <section class="card glass"><h2>Por canal</h2><ul class="list">${byCh.map(x => `<li><span>${x.c}</span><span><strong class="num">${ars(x.v)}</strong> <span class="small muted">${A.rev ? Math.round(x.v / A.rev * 100) : 0}%</span></span></li>`).join('')}</ul></section>
+  ${cover < 100 ? `<section class="card sm glass"><span class="small"><strong>${100 - cover}%</strong> de lo vendido no tiene costo cargado y no suma a la ganancia.</span></section>` : ''}`;
+};
+
+/* ===== Ajustes (dueña): lo esencial; el resto está en la computadora ===== */
+const AJ = { al: { stock: true, web: true, margin: false } };
+const exTxt = () => `Un producto de ${ars(20000)} en efectivo vale <strong>${ars(listPrice(20000, false))}</strong> con tarjeta o Mercado Pago.`;
+views.settings = function () {
+  const brands = [['OL (café)', '#3d2105', '#8e5a35'], ['Azul', '#1f3a5f', '#3b82c4'], ['Ciruela', '#4a1d3d', '#b8457f'], ['Verde', '#1f4d3a', '#4f9d73']];
+  return `
+  <h1>Ajustes</h1>
+  <section class="card glass"><h2>Precios</h2>
+    <label class="setrow"><span>Recargo de lista<span class="hint">Para tarjeta y Mercado Pago</span></span><input class="mini" id="asur" type="text" inputmode="decimal" value="${SURCHARGE}" aria-label="Recargo de lista en porcentaje"><span class="muted">%</span></label>
+    <label class="setrow"><span>Margen bajo<span class="hint">Avisa por debajo de este margen</span></span><input class="mini" id="alow" type="text" inputmode="decimal" value="${LOW_MARGIN}" aria-label="Margen bajo en porcentaje"><span class="muted">%</span></label>
+    <p class="setnote" id="aex">${exTxt()}</p></section>
+  <section class="card glass"><h2>Comisiones</h2>${feePlans.filter(p => p.fee || p.id.startsWith('cr') || p.id === 'mp' || p.id === 'debit').map(p => `<label class="setrow"><span>${p.label}</span><input class="mini" data-fee="${p.id}" type="text" inputmode="decimal" value="${p.fee}" aria-label="Comisión de ${p.label}"><span class="muted">%</span></label>`).join('')}</section>
+  <section class="card glass"><h2>Avisos</h2>${[['stock', 'Stock bajo o agotado'], ['web', 'Venta web pagada'], ['margin', 'Margen bajo']].map(([k, l]) => `<label class="setrow"><span>${l}</span><input class="switch" type="checkbox" data-al="${k}" ${AJ.al[k] ? 'checked' : ''}></label>`).join('')}
+    <p class="setnote">Las notificaciones necesitan la app instalada.</p></section>
+  <section class="card glass"><h2>Marca</h2><div class="chips wrap">${brands.map(b => `<button class="chip" data-brand="${b[1]},${b[2]}"><i class="sw" style="background:${b[1]};margin-right:6px"></i>${b[0]}</button>`).join('')}</div>
+    <p class="setnote">Usuarios, catálogo, importación y conexión con la web se manejan desde la computadora.</p></section>`;
+};
+
+/* ===== Eventos ===== */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+  if (!t.closest('#alertPanel') && !t.closest('#bell')) $('#alertPanel').hidden = true;
+  if (d.sclose !== undefined) { $('#sheet').close(); }
+  if (d.go) { go(d.go); return; }
+  if (t.closest('#sheet')) {
+    if (d.q) { const [sku, dl] = d.q.split(':'); setQty(sku, inCart(sku) + +dl); V.cart.length ? openCart() : $('#sheet').close(); render(); }
+    else if (d.pq) { const [sku, dl] = d.pq.split(':'); setQty(sku, inCart(sku) + +dl); openProduct(vOf(sku).name); render(); }
+    else if (d.pay) { V.pay = d.pay; openCart(); render(); } else if (d.confirm) confirmSale(); else if (d.adj) openAdjust(d.adj);
+    return;
+  }
+  if (state.screen === 'sale') {
+    if (d.ch) { V.ch = d.ch; if (!pays().some(p => p.id === V.pay)) V.pay = 'cash'; render(); }
+    else if (d.cat) { V.cat = d.cat; render(); }
+    else if (d.prod) openProduct(d.prod);
+    else if (d.cart) openCart();
+  } else if (state.screen === 'stock') { if (d.sf) { ST.f = d.sf; render(); } else if (d.sk) openStock(d.sk); }
+  else if (state.screen === 'calc' && d.cm) { C.mode = d.cm; render(); }
+  else if (state.screen === 'profit' && d.gp) { G.p = +d.gp; render(); }
+  else if (state.screen === 'settings' && d.brand) { const [a, b] = d.brand.split(','); document.documentElement.style.setProperty('--brand', a); document.documentElement.style.setProperty('--brand-2', b); }
+});
+document.addEventListener('input', e => {
+  const id = e.target.id, t = e.target;
+  if (id === 'vq') { V.q = t.value; keep(id); render(); } else if (id === 'sq') { ST.q = t.value; keep(id); render(); }
+  else if (id === 'ccost') { C.cost = t.value; keep(id); render(); } else if (id === 'cpr') { C.price = t.value; keep(id); render(); } else if (id === 'cmar') { C.margin = +t.value; keep(id); render(); }
+  else if (id === 'asur') { SURCHARGE = Math.min(100, Math.max(0, num(t.value))); $('#aex').innerHTML = exTxt(); }
+  else if (id === 'alow') LOW_MARGIN = Math.min(100, Math.max(0, num(t.value)));
+  else if (t.dataset.fee) { const p = feePlans.find(x => x.id === t.dataset.fee); p.fee = Math.min(50, Math.max(0, num(t.value))); const m = { debit: 'debit', cr1: 'credit', mp: 'mp' }[p.id]; const pm = payMethods.find(x => x.id === m); if (pm) pm.fee = p.fee; }
+});
+document.addEventListener('change', e => { if (e.target.id === 'cref') { C.ref = e.target.value; render(); } else if (e.target.dataset.al) AJ.al[e.target.dataset.al] = e.target.checked; });
+$('#role').onchange = e => { document.body.classList.toggle('seller', e.target.value === 'seller'); if (e.target.value === 'seller' && tabs.find(t => t[0] === state.screen)[3]) state.screen = 'home'; $('#sheet') && $('#sheet').open && $('#sheet').close(); render(); };
+render();
+/* Splash: usa el nombre y el color de la marca; se retira a más tardar a los 1,5 s */
+(function () { const n = $('#brandName').textContent.trim(); $('#splashName').textContent = n; const ws = n.split(' '), w0 = ws[0].replace(/[^A-Za-zÁÉÍÓÚÑ]/g, ''); $('#splashLogo').textContent = (w0.length <= 3 ? w0 : ws.map(w => w[0]).join('').slice(0, 2)).toUpperCase() || 'OL'; setTimeout(() => $('#splash').remove(), 1500); })();
+</script>
+</body>
+</html>
