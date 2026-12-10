@@ -7,7 +7,6 @@ export function proxy(request: NextRequest) {
   const hasCookie = !!getSessionCookie(request);
   const { pathname } = request.nextUrl;
   if (!hasCookie && pathname !== "/login") return NextResponse.redirect(new URL("/login", request.url));
-  if (hasCookie && pathname === "/login") return NextResponse.redirect(new URL("/", request.url));
   return NextResponse.next();
 }
 

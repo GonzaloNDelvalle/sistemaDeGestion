@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 
@@ -8,6 +9,7 @@ export type CurrentUser = { id: string; name: string; email: string; role: Role 
 
 /** Usuario de la sesión actual, o null. Lee cookies: usar siempre dentro de <Suspense>. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  await connection(); // la sesión depende del pedido y de la hora: nunca se prerenderiza
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
   const u = session.user as typeof session.user & { role?: string; isActive?: boolean };
