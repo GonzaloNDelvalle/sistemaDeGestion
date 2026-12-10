@@ -1,0 +1,168 @@
+// Etapa 2: configuración, catálogo y stock. Ver docs/modelo-datos.md.
+// Convenciones: ids cuid; dinero Decimal(12,2); porcentajes Decimal(5,2); nada se borra si tiene historial (isActive).
+// Las tablas de usuarios y sesiones de Better Auth se agregan al configurar el login.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StockMovementType {
+  INITIAL
+  PURCHASE
+  SALE
+  RETURN
+  ADJUSTMENT
+  SHRINKAGE
+  SALE_VOID
+}
+
+/// Una sola fila por instalación: marca, atributos, precios y avisos.
+model Settings {
+  id                   String   @id @default("main")
+  brandName            String   @default("Mi negocio")
+  logoUrl              String?
+  primaryColor         String   @default("#3d2105")
+  accentColor          String   @default("#8e5a35")
+  attribute1Name       String   @default("Talle")
+  attribute2Name       String?  @default("Color")
+  listSurchargePercent Decimal  @default(19.5) @db.Decimal(5, 2)
+  priceRounding        Int      @default(1)
+  skuPrefix            String?
+  defaultMinStock      Int      @default(0)
+  lowMarginPercent     Decimal  @default(25) @db.Decimal(5, 2)
+  dailySummaryHour     Int      @default(20)
+  dailySummaryEmail    String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  skuCode   String     @db.VarChar(5)
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  isActive  Boolean    @default(true)
+  products  Product[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([parentId, name])
+  @@index([parentId])
+}
+
+/// Valores del atributo 1 (por defecto, talle).
+model Size {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  skuCode   String    @db.VarChar(5)
+  sortOrder Int       @default(0)
+  variants  Variant[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+/// Valores del atributo 2 (por defecto, color). Un color compuesto es un color propio.
+model Color {
+  id        String    @id @default(cuid())
+  name      String
+  /// Nombre normalizado (minúsculas, sin acentos) para que "Negro" y "negro" sean el mismo color.
+  nameKey   String    @unique
+  skuCode   String    @db.VarChar(5)
+  hexCode   String    @default("#cccccc") @db.VarChar(7)
+  isActive  Boolean   @default(true)
+  variants  Variant[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Supplier {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  contact   String?
+  phone     String?
+  email     String?
+  notes     String?
+  isActive  Boolean   @default(true)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id                 String        @id @default(cuid())
+  name               String
+  categoryId         String
+  category           Category      @relation(fields: [categoryId], references: [id])
+  supplierId         String?
+  supplier           Supplier?     @relation(fields: [supplierId], references: [id])
+  /// Precio efectivo / transferencia que carga la dueña.
+  cashPrice          Decimal       @db.Decimal(12, 2)
+  discountPercentage Decimal       @default(0) @db.Decimal(5, 2)
+  /// Precio único sin recargo de lista (Sale).
+  noSurcharge        Boolean       @default(false)
+  syncToWeb          Boolean       @default(true)
+  status             ProductStatus @default(ACTIVE)
+  notes              String?
+  variants           Variant[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@unique([name, categoryId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Variant {
+  id                String          @id @default(cuid())
+  productId         String
+  product           Product         @relation(fields: [productId], references: [id])
+  /// Fijo desde que se crea.
+  sku               String          @unique
+  sizeId            String
+  size              Size            @relation(fields: [sizeId], references: [id])
+  colorId           String?
+  color             Color?          @relation(fields: [colorId], references: [id])
+  cashPriceOverride Decimal?        @db.Decimal(12, 2)
+  stock             Int             @default(0)
+  minStock          Int?
+  avgCost           Decimal?        @db.Decimal(12, 2)
+  replacementCost   Decimal?        @db.Decimal(12, 2)
+  isActive          Boolean         @default(true)
+  movements         StockMovement[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([productId, sizeId, colorId])
+  @@index([productId])
+}
+
+/// Cada cambio de Variant.stock crea su movimiento en la misma transacción.
+model StockMovement {
+  id         String            @id @default(cuid())
+  variantId  String
+  variant    Variant           @relation(fields: [variantId], references: [id])
+  delta      Int
+  type       StockMovementType
+  stockAfter Int
+  unitCost   Decimal?          @db.Decimal(12, 2)
+  refType    String?
+  refId      String?
+  userId     String?
+  note       String?
+  createdAt  DateTime          @default(now())
+
+  @@index([variantId, createdAt])
+  @@index([refType, refId])
+}

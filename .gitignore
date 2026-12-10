@@ -62,3 +62,6 @@ desktop.ini
 
 # Claude Code: configuración local
 .claude/settings.local.json
+
+# Cliente de Prisma generado
+src/generated/
