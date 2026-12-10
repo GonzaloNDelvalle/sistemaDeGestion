@@ -1,6 +1,6 @@
 // Etapa 2: configuración, catálogo y stock. Ver docs/modelo-datos.md.
 // Convenciones: ids cuid; dinero Decimal(12,2); porcentajes Decimal(5,2); nada se borra si tiene historial (isActive).
-// Las tablas de usuarios y sesiones de Better Auth se agregan al configurar el login.
+// Usuarios y sesiones: tablas de Better Auth (User, Session, Account, Verification) más `role` e `isActive` propios.
 
 generator client {
   provider = "prisma-client"
@@ -9,6 +9,11 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum UserRole {
+  OWNER
+  SELLER
 }
 
 enum ProductStatus {
@@ -165,4 +170,63 @@ model StockMovement {
 
   @@index([variantId, createdAt])
   @@index([refType, refId])
+}
+
+/// Usuarios (Better Auth). Nadie se registra solo: la dueña crea o invita a cada persona.
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          UserRole  @default(SELLER)
+  isActive      Boolean   @default(true)
+  sessions      Session[]
+  accounts      Account[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }

@@ -1,0 +1,44 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    setError("");
+    const { error } = await authClient.signIn.email({
+      email: String(form.get("email") ?? "").trim(),
+      password: String(form.get("password") ?? ""),
+    });
+    if (error) {
+      // Mismo mensaje para email inexistente y clave incorrecta: no revela qué usuarios existen.
+      setError(error.status === 403 ? "Este usuario está desactivado." : error.status === 429 ? "Demasiados intentos. Esperá un momento." : "Email o clave incorrectos.");
+      setBusy(false);
+      return;
+    }
+    router.replace("/");
+    router.refresh();
+  }
+
+  return (
+    <main className="flex flex-1 items-center justify-center p-4">
+      <form onSubmit={onSubmit} className="glass strong grid w-full max-w-sm gap-4 p-6" aria-labelledby="login-title">
+        <div>
+          <h1 id="login-title" className="text-brand text-2xl font-bold">Ingresar</h1>
+          <p className="muted text-sm">Sistema de gestión</p>
+        </div>
+        <label className="field">Email<input name="email" type="email" autoComplete="username" required /></label>
+        <label className="field">Clave<input name="password" type="password" autoComplete="current-password" required /></label>
+        <p className="err" role="alert">{error}</p>
+        <button className="btn primary" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button>
+      </form>
+    </main>
+  );
+}
