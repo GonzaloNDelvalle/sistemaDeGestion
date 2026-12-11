@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ars, listPrice } from "@/lib/money";
+import { parseNum } from "@/lib/number";
 import type { ProductRow } from "./queries";
 import { saveProduct } from "./actions";
 
@@ -70,7 +71,7 @@ function ProductDialog({ product, options, surcharge, rounding, defaultMin, onCl
   const [vars, setVars] = useState<VarDraft[]>(product ? product.variants.map((v) => ({ id: v.id, sku: v.sku, sizeId: v.sizeId, colorId: v.colorId ?? "", price: v.priceOverride ? String(v.priceOverride) : "", stock: String(v.stock), min: v.minStock == null ? "" : String(v.minStock) }))
     : [{ id: null, sku: null, sizeId: options.sizes[0]?.id ?? "", colorId: "", price: "", stock: "0", min: "" }]);
   const [err, setErr] = useState(""), [pending, start] = useTransition();
-  const cash = Number(f.cash.replace(",", ".")) || 0;
+  const cash = parseNum(f.cash) ?? 0;
   const upd = (i: number, k: keyof VarDraft, v: string) => setVars(vars.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const save = () => start(async () => {
     const r = await saveProduct({

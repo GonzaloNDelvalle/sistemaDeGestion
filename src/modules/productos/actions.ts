@@ -2,12 +2,13 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { parseNum } from "@/lib/number";
 import { requireRole } from "@/lib/session";
 import { buildSku } from "./sku";
 
 export type Result = { ok: true } | { ok: false; error: string };
 
-const money = z.preprocess((v) => (typeof v === "string" ? Number(v.replace(",", ".")) : v), z.number({ error: "Poné un número" }));
+const money = z.preprocess((v) => (typeof v === "string" ? parseNum(v) ?? NaN : v), z.number({ error: "Poné un número" }));
 const variant = z.object({
   id: z.string().nullable(),
   sizeId: z.string().min(1, "Elegí un talle"),

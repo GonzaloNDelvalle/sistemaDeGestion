@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { parseNum } from "@/lib/number";
 
-// Los números llegan escritos a mano: se acepta coma decimal.
+// Los números llegan escritos a mano: se acepta formato argentino (coma decimal, punto de miles).
 const num = (min: number, max: number) =>
-  z.preprocess((v) => (typeof v === "string" ? Number(v.replace(",", ".")) : v), z.number({ error: "Poné un número" }).min(min, `Mínimo ${min}`).max(max, `Máximo ${max}`));
+  z.preprocess((v) => (typeof v === "string" ? parseNum(v) ?? NaN : v), z.number({ error: "Poné un número" }).min(min, `Mínimo ${min}`).max(max, `Máximo ${max}`));
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color inválido");
 const name = (max: number) => z.string().trim().min(1, "Escribí un nombre").max(max, `Máximo ${max} caracteres`);
 
@@ -12,6 +13,8 @@ export const generalSchema = z.object({
   accentColor: hex,
   listSurchargePercent: num(0, 100),
   lowMarginPercent: num(0, 100),
+  sellerMaxDiscount: num(0, 100),
+  sellerCanRefund: z.boolean(),
   defaultMinStock: num(0, 999).pipe(z.number().int("Tiene que ser un número entero")),
   skuPrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,4}$/, "Hasta 4 letras o números, sin espacios"),
 });

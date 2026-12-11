@@ -17,6 +17,23 @@ async function main() {
   });
   console.log("Ajustes listos.");
 
+  // Canales y medios de pago de base (la dueña ajusta comisiones en Ajustes; hasta que las pase quedan en 0).
+  for (const c of [
+    { name: "Local", kind: "STORE", numberPrefix: "L" },
+    { name: "Web", kind: "WEB", numberPrefix: "W" },
+    { name: "Instagram", kind: "DIRECT", numberPrefix: "IG" },
+  ] as const) await db.salesChannel.upsert({ where: { name: c.name }, update: {}, create: c });
+  for (const [i, m] of ([
+    { name: "Efectivo", priceType: "CASH" },
+    { name: "Transferencia", priceType: "CASH" },
+    { name: "Débito", priceType: "CASH", onlyStore: true },
+    { name: "Crédito", priceType: "LIST" },
+    { name: "Mercado Pago", priceType: "LIST" },
+    { name: "Saldo a favor", priceType: "CASH", isStoreCredit: true },
+  ] as const).entries()) await db.paymentMethod.upsert({ where: { name: m.name }, update: {}, create: { ...m, sortOrder: i } });
+  await db.paymentMethod.upsert({ where: { name: "Crédito por cambio" }, update: {}, create: { name: "Crédito por cambio", priceType: "CASH", isSystem: true, sortOrder: 99 } });
+  console.log("Canales y medios de pago listos.");
+
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !password) {

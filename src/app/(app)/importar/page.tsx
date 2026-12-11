@@ -17,6 +17,11 @@ async function Body() {
   return (
     <>
       <div className="top"><div><h1>Importar y exportar</h1><p className="muted">Cargá el catálogo y el stock desde tu planilla de Excel.</p></div></div>
+      <section className="glass panel" style={{ marginBottom: 16 }}>
+        <h2>Exportar un respaldo</h2>
+        <p className="muted small" style={{ marginTop: -4 }}>Un Excel con productos y stock, ventas con su detalle, devoluciones, clientas y todos los movimientos de stock. Guardalo en un lugar seguro (por ejemplo, una vez por semana): es tu copia propia de los datos.</p>
+        <a className="btn primary" href="/api/export" download>Descargar respaldo (.xlsx)</a>
+      </section>
       <ImportarClient />
     </>
   );

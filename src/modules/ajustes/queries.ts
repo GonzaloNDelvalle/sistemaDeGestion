@@ -13,6 +13,7 @@ export async function getAjustesData() {
     general: {
       brandName: s.brandName, primaryColor: s.primaryColor, accentColor: s.accentColor,
       listSurchargePercent: Number(s.listSurchargePercent), lowMarginPercent: Number(s.lowMarginPercent),
+      sellerMaxDiscount: Number(s.sellerMaxDiscount), sellerCanRefund: s.sellerCanRefund,
       defaultMinStock: s.defaultMinStock, skuPrefix: s.skuPrefix ?? "",
     },
     categories: categories.map((c) => ({ id: c.id, name: c.name, used: c._count.products > 0 })),

@@ -19,7 +19,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
   const [bell, setBell] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
   const items = NAV.filter((n) => !n.owner || user.role === "OWNER");
-  const current = items.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)));
+  const current = items.find((n) => (n.href === "/" ? pathname === "/" : pathname === n.href || pathname.startsWith(n.href + "/")));
 
   // Cerrar el menú al navegar y con Escape
   useEffect(() => setMenu(false), [pathname]);
@@ -65,7 +65,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
       <aside id="drawer" ref={drawerRef} className={`glass strong${menu ? " on" : ""}`} aria-label="Menú principal" inert={!menu}>
         <div className="logo"><Logo src={brand.logoUrl ?? "/logo.png"} name={brand.name} height={34} className="brand-ink" /><span>Sistema de gestión</span></div>
         <nav id="nav">
-          {items.map((n) => (
+          {items.filter((n) => !n.hidden).map((n) => (
             <div key={n.href}>
               {n.group && <div className="grp">{n.group}</div>}
               <Link href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
@@ -75,7 +75,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
           ))}
         </nav>
         <div className="side-foot">
-          <p className="muted small" style={{ margin: "0 0 8px" }}>{user.name} · {user.role === "OWNER" ? "Dueña" : "Vendedora"}</p>
+          <p className="muted small" style={{ margin: "0 0 8px" }}>{user.name} · {user.role === "OWNER" ? "Dueña" : "Vendedora"} · <Link href="/cuenta">Mi cuenta</Link></p>
           <LogoutButton />
         </div>
       </aside>

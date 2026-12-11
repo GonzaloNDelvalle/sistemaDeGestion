@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { fmtAR } from "@/lib/dates";
 import { ars } from "@/lib/money";
 import type { StockRow } from "./queries";
 import { adjustStock, loadHistory } from "./actions";
@@ -106,7 +107,7 @@ function HistoryDialog({ row, onClose }: { row: StockRow; onClose: () => void })
       <p className="muted small" style={{ marginTop: -6 }}>{row.product} · {row.size} · {row.color ?? "sin color"} · {row.sku}</p>
       {!items ? <p className="muted">Cargando…</p> : items.length === 0 ? <p className="muted">Sin movimientos.</p> : (
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Fecha</th><th>Tipo</th><th className="r">Cambio</th><th className="r">Queda</th><th>Motivo</th></tr></thead><tbody>
-          {items.map((m) => <tr key={m.id}><td className="small">{new Date(m.at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</td><td>{TYPE[m.type] ?? m.type}</td>
+          {items.map((m) => <tr key={m.id}><td className="small">{fmtAR(m.at)}</td><td>{TYPE[m.type] ?? m.type}</td>
             <td className="r"><strong style={{ color: m.delta < 0 ? "var(--bad)" : "var(--ok)" }}>{m.delta > 0 ? "+" : ""}{m.delta}</strong></td><td className="r">{m.after}</td><td className="small">{m.note ?? ""}</td></tr>)}
         </tbody></table></div>)}
       <div style={{ marginTop: 14, textAlign: "right" }}><button className="btn" onClick={() => d.ref.current?.close()}>Cerrar</button></div>

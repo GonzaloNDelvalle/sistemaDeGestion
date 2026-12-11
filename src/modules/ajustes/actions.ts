@@ -21,7 +21,7 @@ export async function saveGeneral(input: unknown): Promise<Result> {
   const d = p.data;
   await db.settings.update({
     where: { id: "main" },
-    data: { brandName: d.brandName, primaryColor: d.primaryColor, accentColor: d.accentColor, listSurchargePercent: d.listSurchargePercent, lowMarginPercent: d.lowMarginPercent, defaultMinStock: d.defaultMinStock, skuPrefix: d.skuPrefix || null },
+    data: { brandName: d.brandName, primaryColor: d.primaryColor, accentColor: d.accentColor, listSurchargePercent: d.listSurchargePercent, lowMarginPercent: d.lowMarginPercent, sellerMaxDiscount: d.sellerMaxDiscount, sellerCanRefund: d.sellerCanRefund, defaultMinStock: d.defaultMinStock, skuPrefix: d.skuPrefix || null },
   });
   updateTag(SETTINGS_TAG);
   return { ok: true };
@@ -93,6 +93,17 @@ export async function setUserActive(id: string, active: boolean): Promise<Result
   if (id === me.id) return fail("No podés desactivarte a vos misma");
   await db.user.update({ where: { id }, data: { isActive: active } });
   if (!active) await db.session.deleteMany({ where: { userId: id } }); // cierra sus sesiones abiertas
+  return { ok: true };
+}
+
+export async function resetUserPassword(id: string, password: string): Promise<Result> {
+  await requireRole("OWNER");
+  const p = userSchema.shape.password.safeParse(password);
+  if (!p.success) return fail(firstError(p.error));
+  const acc = await db.account.findFirst({ where: { userId: id, providerId: "credential" }, select: { id: true } });
+  if (!acc) return fail("Ese usuario no tiene cuenta con clave");
+  await db.account.update({ where: { id: acc.id }, data: { password: await hashPassword(p.data) } });
+  await db.session.deleteMany({ where: { userId: id } }); // tiene que entrar de nuevo con la clave nueva
   return { ok: true };
 }
 

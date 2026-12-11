@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { parseNum } from "@/lib/number";
 import type { getAjustesData } from "./queries";
 import * as A from "./actions";
 
@@ -43,9 +44,9 @@ export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
 type RunFn = (fn: () => Promise<A.Result>, okText: string, after?: () => void) => void;
 
 function General({ data, run, pending }: { data: Data["general"]; run: RunFn; pending: boolean }) {
-  const [f, setF] = useState({ ...data, listSurchargePercent: String(data.listSurchargePercent), lowMarginPercent: String(data.lowMarginPercent), defaultMinStock: String(data.defaultMinStock) });
+  const [f, setF] = useState({ ...data, listSurchargePercent: String(data.listSurchargePercent), lowMarginPercent: String(data.lowMarginPercent), sellerMaxDiscount: String(data.sellerMaxDiscount), defaultMinStock: String(data.defaultMinStock) });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const sur = Number(f.listSurchargePercent.replace(",", ".")) || 0;
+  const sur = parseNum(f.listSurchargePercent) ?? 0;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(() => A.saveGeneral(f), "Guardado"); }}>
       <h2>General</h2>
@@ -60,6 +61,10 @@ function General({ data, run, pending }: { data: Data["general"]; run: RunFn; pe
         <p className="small" style={{ margin: 0, alignSelf: "center" }}>Ejemplo: un producto de $ 20.000 en efectivo vale <strong>$ {Math.round(20000 * (1 + sur / 100)).toLocaleString("es-AR")}</strong> con tarjeta o Mercado Pago.</p>
         <label className="field">Margen bajo (%)<span className="small">Por debajo de este margen aparece la alerta.</span>
           <input inputMode="decimal" value={f.lowMarginPercent} onChange={set("lowMarginPercent")} /></label>
+        <label className="field">Descuento máximo de la vendedora (%)<span className="small">Hasta cuánto puede descontar sin la dueña. 0 = no puede dar descuentos. La dueña no tiene tope.</span>
+          <input inputMode="decimal" value={f.sellerMaxDiscount} onChange={set("sellerMaxDiscount")} /></label>
+        <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><input type="checkbox" checked={f.sellerCanRefund} onChange={(e) => setF({ ...f, sellerCanRefund: e.target.checked })} />
+          <span>La vendedora puede devolver dinero<span className="small" style={{ display: "block" }}>Apagado: ante una devolución solo puede dejar saldo a favor o hacer un cambio; el reintegro lo registra la dueña.</span></span></label>
         <label className="field">Stock mínimo general<span className="small">Se usa en productos nuevos; cada variante puede tener el suyo.</span>
           <input inputMode="numeric" value={f.defaultMinStock} onChange={set("defaultMinStock")} /></label>
         <label className="field">Prefijo de SKU (opcional)<span className="small">Solo afecta a SKU nuevos; los existentes no cambian.</span>
@@ -108,6 +113,7 @@ function Catalogo({ data, run, pending }: { data: Data; run: RunFn; pending: boo
 function Usuarios({ data, meId, run, pending }: { data: Data; meId: string; run: RunFn; pending: boolean }) {
   const empty = { name: "", email: "", role: "SELLER", password: "" };
   const [f, setF] = useState(empty);
+  const [rp, setRp] = useState({ id: "", password: "" });
   return (
     <>
       <h2>Usuarios y roles</h2>
@@ -129,6 +135,13 @@ function Usuarios({ data, meId, run, pending }: { data: Data; meId: string; run:
         <label className="field">Rol<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="SELLER">{ROLE.SELLER}</option><option value="OWNER">{ROLE.OWNER}</option></select></label>
         <label className="field">Clave inicial<input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         <div><button className="btn primary" disabled={pending}>Crear usuario</button></div>
+      </form>
+      <h3 style={{ margin: "18px 0 6px" }}>Restablecer la clave de alguien</h3>
+      <p className="muted small" style={{ marginTop: 0 }}>Si una persona olvidó su clave, elegí una nueva y pasásela. Se cierran sus sesiones abiertas y puede cambiarla desde &quot;Mi cuenta&quot;. Si quien la olvidó sos vos y no hay otra dueña, avisá a quien instaló el sistema.</p>
+      <form className="set-grid" autoComplete="off" onSubmit={(e) => { e.preventDefault(); run(() => A.resetUserPassword(rp.id, rp.password), "Clave restablecida", () => setRp({ id: "", password: "" })); }}>
+        <label className="field">Persona<select value={rp.id} onChange={(e) => setRp({ ...rp, id: e.target.value })}><option value="">Elegí…</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}</select></label>
+        <label className="field">Clave nueva<input type="password" autoComplete="new-password" value={rp.password} onChange={(e) => setRp({ ...rp, password: e.target.value })} /></label>
+        <div><button className="btn" disabled={pending || !rp.id || !rp.password}>Restablecer clave</button></div>
       </form>
       <p className="muted small" style={{ margin: "14px 0 0" }}>La vendedora vende y consulta stock, clientas, cambios y devoluciones. No ve costos ni ganancias.</p>
     </>

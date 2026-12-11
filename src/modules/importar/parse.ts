@@ -46,7 +46,7 @@ export function parseWorkbook(wb: ExcelJS.Workbook, skuPrefix: string): ImportPl
   } else warnings.push("No se encontró la pestaña Config: los códigos de categoría se generan solos.");
   if (!categories.has(normalizeKey(CATEGORIES_PARENT.name))) categories.set(normalizeKey(CATEGORIES_PARENT.name), { ...CATEGORIES_PARENT, parent: null });
   if (!categories.has(normalizeKey(SALE.name))) categories.set(normalizeKey(SALE.name), { ...SALE, parent: null });
-  const useSize = (s: string) => { if (!sizes.some((x) => normalizeKey(x) === normalizeKey(s))) sizes.push(s); return sizes.find((x) => normalizeKey(x) === normalizeKey(s))!; };
+  const registerSize = (s: string) => { if (!sizes.some((x) => normalizeKey(x) === normalizeKey(s))) sizes.push(s); return sizes.find((x) => normalizeKey(x) === normalizeKey(s))!; };
 
   const colorSpellings = new Map<string, Map<string, number>>();
   const noteColor = (c: string | null) => { if (!c) return; const k = normalizeKey(c); const m = colorSpellings.get(k) ?? new Map(); m.set(c, (m.get(c) ?? 0) + 1); colorSpellings.set(k, m); };
@@ -73,10 +73,10 @@ export function parseWorkbook(wb: ExcelJS.Workbook, skuPrefix: string): ImportPl
       if (skus.has(sku)) { errors.push(`${at}: el SKU ${sku} está repetido.`); continue; }
       skus.add(sku);
       if (!Number.isInteger(stock) || stock < 0) { errors.push(`${at} (${name}): el stock debe ser un número entero, no negativo.`); continue; }
-      const size = useSize(str(row.getCell(4).value) || "Único");
+      const size = registerSize(str(row.getCell(4).value) || "Único");
       const color = str(row.getCell(5).value) || null;
       noteColor(color);
-      let category = catRaw, parent: string | null = null;
+      const category = catRaw; let parent: string | null = null;
       if (accessories) { parent = CATEGORIES_PARENT.name; }
       else if (!categories.has(normalizeKey(catRaw))) { warnings.push(`${at}: la categoría "${catRaw}" no está en Config; se crea con código automático.`); }
       rows.push({ sku, name, category, parent, size, color, price, stock, details: str(row.getCell(14).value) || null, src: sheet, line: r });
@@ -97,7 +97,7 @@ export function parseWorkbook(wb: ExcelJS.Workbook, skuPrefix: string): ImportPl
     if (skus.has(sku)) { errors.push(`${at}: el SKU ${sku} está repetido.`); continue; }
     skus.add(sku);
     const color = str(row.getCell(4).value) || null; noteColor(color);
-    rows.push({ sku, name, category: SALE.name, parent: null, size: useSize(str(row.getCell(3).value) || "Único"), color, price, stock: normalizeKey(str(row.getCell(7).value)) === "disponible" ? 1 : 0, details: str(row.getCell(5).value) || null, src: "Sale", line: r });
+    rows.push({ sku, name, category: SALE.name, parent: null, size: registerSize(str(row.getCell(3).value) || "Único"), color, price, stock: normalizeKey(str(row.getCell(7).value)) === "disponible" ? 1 : 0, details: str(row.getCell(5).value) || null, src: "Sale", line: r });
     saleCount++;
   }
 
