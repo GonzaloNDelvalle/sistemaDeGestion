@@ -3,39 +3,35 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fmtAR } from "@/lib/dates";
 import { ars } from "@/lib/money";
-import type { StockRow } from "./queries";
+import { Pager, SearchBox, useUrlFilters } from "@/components/url-filters";
+import { STOCK_PAGE } from "@/lib/paging";
+import type { StockRow, getStock } from "./queries";
 import { adjustStock, loadHistory } from "./actions";
 
 const EST = [["all", "Todo"], ["low", "Stock bajo"], ["out", "Agotado"]] as const;
 const TYPE: Record<string, string> = { INITIAL: "Stock inicial", PURCHASE: "Compra", SALE: "Venta", RETURN: "Devolución", ADJUSTMENT: "Ajuste", SHRINKAGE: "Merma", SALE_VOID: "Venta anulada" };
 const status = (r: StockRow): [string, string] => r.stock <= 0 ? ["Agotado", "bad"] : r.stock <= r.min ? ["Stock bajo", "warn"] : ["OK", "ok"];
 
-export function StockClient({ rows, canEdit, canSeeCosts }: { rows: StockRow[]; canEdit: boolean; canSeeCosts: boolean }) {
-  const [q, setQ] = useState(""), [cat, setCat] = useState("Todas"), [est, setEst] = useState<(typeof EST)[number][0]>("all");
-  const [adj, setAdj] = useState<StockRow | null>(null), [hist, setHist] = useState<StockRow | null>(null);
-  const cats = useMemo(() => ["Todas", ...new Set(rows.map((r) => r.category))].sort((a, b) => (a === "Todas" ? -1 : b === "Todas" ? 1 : a.localeCompare(b, "es"))), [rows]);
-  const shown = rows.filter((r) =>
-    (cat === "Todas" || r.category === cat) &&
-    (est === "all" || (est === "out" && r.stock <= 0) || (est === "low" && r.stock > 0 && r.stock <= r.min)) &&
-    (!q || `${r.product} ${r.sku} ${r.color ?? ""} ${r.size}`.toLowerCase().includes(q.toLowerCase())));
-  const units = rows.reduce((a, r) => a + r.stock, 0);
-  const low = rows.filter((r) => r.stock > 0 && r.stock <= r.min).length, out = rows.filter((r) => r.stock <= 0).length;
-  const withCost = rows.filter((r) => r.cost != null);
-  const value = withCost.reduce((a, r) => a + r.stock * (r.cost ?? 0), 0);
+type Data = Awaited<ReturnType<typeof getStock>>;
 
+export function StockClient({ rows, total, page, pages, kpis, categories, canEdit, canSeeCosts }: Data & { canEdit: boolean }) {
+  const f = useUrlFilters();
+  const cat = f.get("cat"), est = f.get("est") || "all";
+  const [adj, setAdj] = useState<StockRow | null>(null), [hist, setHist] = useState<StockRow | null>(null);
+  const shown = rows;
   return (
     <>
       <div className="kpis">
-        <div className="kpi"><div className="eyebrow">Unidades en stock</div><div className="mid">{units}</div></div>
-        <div className="kpi"><div className="eyebrow">Bajo el mínimo</div><div className="mid" style={{ color: "var(--warn)" }}>{low}</div></div>
-        <div className="kpi"><div className="eyebrow">Agotadas</div><div className="mid" style={{ color: "var(--bad)" }}>{out}</div></div>
-        {canSeeCosts && <div className="kpi"><div className="eyebrow">Valor a costo</div><div className="mid">{ars(value)}</div><div className="muted small">{withCost.length} de {rows.length} con costo</div></div>}
+        <div className="kpi"><div className="eyebrow">Unidades en stock</div><div className="mid">{kpis.units}</div></div>
+        <div className="kpi"><div className="eyebrow">Bajo el mínimo</div><div className="mid" style={{ color: "var(--warn)" }}>{kpis.low}</div></div>
+        <div className="kpi"><div className="eyebrow">Agotadas</div><div className="mid" style={{ color: "var(--bad)" }}>{kpis.out}</div></div>
+        {canSeeCosts && <div className="kpi"><div className="eyebrow">Valor a costo</div><div className="mid">{ars(kpis.value)}</div><div className="muted small">{kpis.withCost} de {kpis.all} con costo</div></div>}
       </div>
       <section className="glass panel">
         <div className="filters">
-          <label className="field" style={{ flex: 2 }}>Buscar<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, SKU, color o talle" autoComplete="off" /></label>
-          <label className="field">Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <div className="pills" role="group" aria-label="Estado">{EST.map(([k, l]) => <button key={k} className={`pill${est === k ? " on" : ""}`} aria-pressed={est === k} onClick={() => setEst(k)}>{l}</button>)}</div>
+          <SearchBox placeholder="Nombre, SKU, color o talle" />
+          <label className="field">Categoría<select value={cat} onChange={(e) => f.set({ cat: e.target.value || null })}><option value="">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+          <div className="pills" role="group" aria-label="Estado">{EST.map(([k, l]) => <button key={k} className={`pill${est === k ? " on" : ""}`} aria-pressed={est === k} onClick={() => f.set({ est: k === "all" ? null : k })}>{l}</button>)}</div>
         </div>
         <div className="tbl-wrap"><table className="tbl"><thead><tr>
           <th>Producto</th><th>Talle</th><th>Color</th><th>SKU</th><th className="r">Stock</th><th className="r">Mín.</th><th>Estado</th>{canSeeCosts && <th className="r">Costo</th>}<th /></tr></thead><tbody>
@@ -47,8 +43,9 @@ export function StockClient({ rows, canEdit, canSeeCosts }: { rows: StockRow[]; 
               {canSeeCosts && <td className="r">{r.cost == null ? <span className="tag warn">Sin costo</span> : ars(r.cost)}</td>}
               <td style={{ whiteSpace: "nowrap" }}>{canEdit && <button className="btn sm" onClick={() => setAdj(r)}>Ajustar</button>} <button className="btn sm" onClick={() => setHist(r)}>Historial</button></td>
             </tr>); })}
-          {shown.length === 0 && <tr><td colSpan={9} className="muted" style={{ textAlign: "center", padding: 30 }}>{rows.length === 0 ? "Todavía no hay productos. Importalos desde Importar y exportar." : "Ninguna variante coincide con los filtros."}</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={9} className="muted" style={{ textAlign: "center", padding: 30 }}>{total === 0 && !f.get("q") && !cat && est === "all" ? "Todavía no hay productos. Importalos desde Importar y exportar." : "Ninguna variante coincide con los filtros."}</td></tr>}
         </tbody></table></div>
+        <Pager page={page} pages={pages} total={total} size={STOCK_PAGE} />
       </section>
       {adj && <AdjustDialog row={adj} onClose={() => setAdj(null)} />}
       {hist && <HistoryDialog row={hist} onClose={() => setHist(null)} />}

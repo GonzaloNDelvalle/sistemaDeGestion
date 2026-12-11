@@ -3,28 +3,31 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fmtAR } from "@/lib/dates";
 import { ars } from "@/lib/money";
-import { matchWords } from "@/lib/text";
+import { Pager, SearchBox, useUrlFilters } from "@/components/url-filters";
+import { CUSTOMER_PAGE } from "@/lib/paging";
 import type { CustomerRow } from "./queries";
-import { getCustomerDetail, saveCustomer, setCustomerActive, type CustomerDetail } from "./actions";
+import { anonymizeCustomer, exportCustomerData, getCustomerDetail, mergeCustomers, saveCustomer, setCustomerActive, type CustomerDetail } from "./actions";
 
 const CREDIT: Record<string, string> = { RETURN: "Devolución", SALE_PAYMENT: "Usado en una venta", SALE_VOID: "Venta anulada", MANUAL: "Ajuste" };
 
-export function ClientasClient({ rows, isOwner }: { rows: CustomerRow[]; isOwner: boolean }) {
-  const [q, setQ] = useState(""), [inactive, setInactive] = useState(false), [onlyBalance, setOnlyBalance] = useState(false);
+type Data = { rows: CustomerRow[]; total: number; page: number; pages: number; activeCount: number; totalBalance: number; isOwner: boolean };
+
+export function ClientasClient({ rows, total, page, pages, activeCount, totalBalance, isOwner }: Data) {
+  const f = useUrlFilters();
+  const inactive = f.get("inact") === "1", onlyBalance = f.get("saldo") === "1";
   const [edit, setEdit] = useState<CustomerRow | "new" | null>(null), [det, setDet] = useState<CustomerRow | null>(null);
-  const list = rows.filter((r) => (inactive || r.isActive) && (!onlyBalance || r.balance > 0) && matchWords(`${r.name} ${r.phone ?? ""} ${r.email ?? ""}`, q));
-  const totalBalance = rows.reduce((a, r) => a + r.balance, 0);
+  const list = rows;
   return (
     <>
       <div className="top" style={{ marginTop: -8 }}>
-        <p className="muted" style={{ margin: 0 }}>{rows.filter((r) => r.isActive).length} {rows.filter((r) => r.isActive).length === 1 ? "clienta" : "clientas"} · saldo a favor total {ars(totalBalance)}</p>
+        <p className="muted" style={{ margin: 0 }}>{activeCount} {activeCount === 1 ? "clienta" : "clientas"} · saldo a favor total {ars(totalBalance)}</p>
         <button className="btn primary" onClick={() => setEdit("new")}>+ Nueva clienta</button>
       </div>
       <section className="glass panel">
         <div className="field-row" style={{ alignItems: "end", marginBottom: 12 }}>
-          <label className="field">Buscar<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono o email" autoComplete="off" /></label>
-          <label className="field" style={{ flex: "none", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={onlyBalance} onChange={(e) => setOnlyBalance(e.target.checked)} /> Solo con saldo a favor</label>
-          {isOwner && <label className="field" style={{ flex: "none", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Mostrar inactivas</label>}
+          <SearchBox placeholder="Nombre, teléfono o email" flex={1} />
+          <label className="field" style={{ flex: "none", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={onlyBalance} onChange={(e) => f.set({ saldo: e.target.checked ? "1" : null })} /> Solo con saldo a favor</label>
+          {isOwner && <label className="field" style={{ flex: "none", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={inactive} onChange={(e) => f.set({ inact: e.target.checked ? "1" : null })} /> Mostrar inactivas</label>}
         </div>
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Nombre</th><th>Teléfono</th><th className="r">Compras</th><th className="r">Total comprado</th><th>Última compra</th><th className="r">Saldo a favor</th><th /></tr></thead><tbody>
           {list.map((r) => (
@@ -34,11 +37,12 @@ export function ClientasClient({ rows, isOwner }: { rows: CustomerRow[]; isOwner
               <td className="r num">{r.balance > 0 ? <strong>{ars(r.balance)}</strong> : "—"}</td>
               <td style={{ whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => setDet(r)}>Ver</button> <button className="btn sm" onClick={() => setEdit(r)}>Editar</button></td>
             </tr>))}
-          {list.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: "center", padding: 30 }}>{rows.length === 0 ? "Todavía no hay clientas. Se crean acá o desde una venta." : "Sin resultados."}</td></tr>}
+          {list.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: "center", padding: 30 }}>{total === 0 && !f.get("q") && !onlyBalance ? "Todavía no hay clientas. Se crean acá o desde una venta." : "Sin resultados."}</td></tr>}
         </tbody></table></div>
+        <Pager page={page} pages={pages} total={total} size={CUSTOMER_PAGE} />
       </section>
       {edit && <EditDialog c={edit === "new" ? null : edit} isOwner={isOwner} onClose={() => setEdit(null)} />}
-      {det && <DetailDialog c={det} onClose={() => setDet(null)} />}
+      {det && <DetailDialog c={det} isOwner={isOwner} onClose={() => setDet(null)} />}
     </>
   );
 }
@@ -73,7 +77,7 @@ function EditDialog({ c, isOwner, onClose }: { c: CustomerRow | null; isOwner: b
   );
 }
 
-function DetailDialog({ c, onClose }: { c: CustomerRow; onClose: () => void }) {
+function DetailDialog({ c, isOwner, onClose }: { c: CustomerRow; isOwner: boolean; onClose: () => void }) {
   const d = useDlg(onClose);
   const [det, setDet] = useState<CustomerDetail | null>(null);
   useEffect(() => { getCustomerDetail(c.id).then(setDet); }, [c.id]);
@@ -88,7 +92,44 @@ function DetailDialog({ c, onClose }: { c: CustomerRow; onClose: () => void }) {
         <div className="eyebrow" style={{ marginTop: 12 }}>Movimientos del saldo a favor</div>
         {det.credits.length === 0 ? <p className="muted small">Sin movimientos.</p> : <ul className="rows">{det.credits.map((m) => <li key={m.id}><span>{CREDIT[m.type] ?? m.type}<span className="sub">{fmtAR(m.at)}{m.note ? ` · ${m.note}` : ""}</span></span><strong className="num" style={{ color: m.amount < 0 ? "var(--bad)" : "var(--ok)" }}>{m.amount < 0 ? "− " : "+ "}{ars(Math.abs(m.amount))}</strong></li>)}</ul>}
       </>}
+      {isOwner && <OwnerTools c={c} onDone={() => d.ref.current?.close()} />}
       <div style={{ marginTop: 14, textAlign: "right" }}><button className="btn primary" onClick={() => d.ref.current?.close()}>Cerrar</button></div>
     </dialog>
+  );
+}
+
+/** Datos personales y fichas repetidas: solo la dueña. */
+function OwnerTools({ c, onDone }: { c: CustomerRow; onDone: () => void }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState(""), [pending, start] = useTransition(), [mode, setMode] = useState<"" | "erase" | "merge">("");
+  const [q, setQ] = useState(""), [hits, setHits] = useState<{ id: string; name: string; balance: number }[]>([]);
+  useEffect(() => {
+    if (mode !== "merge") return;
+    let off = false;
+    const t = setTimeout(async () => { const { searchCustomers } = await import("@/modules/ventas/actions"); const r = await searchCustomers(q); if (!off) setHits(r.filter((x) => x.id !== c.id)); }, 200);
+    return () => { off = true; clearTimeout(t); };
+  }, [q, mode, c.id]);
+  const download = () => start(async () => {
+    const r = await exportCustomerData(c.id);
+    if (!r.ok) return setMsg(r.error);
+    const url = URL.createObjectURL(new Blob([r.json], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `datos-${c.name.replace(/\W+/g, "-").toLowerCase()}.json`; a.click(); URL.revokeObjectURL(url);
+  });
+  const erase = () => start(async () => { const r = await anonymizeCustomer(c.id); if (!r.ok) return setMsg(r.error); router.refresh(); onDone(); });
+  const merge = (fromId: string) => start(async () => { const r = await mergeCustomers(c.id, fromId); if (!r.ok) return setMsg(r.error); router.refresh(); onDone(); });
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line, rgba(0,0,0,.1))" }}>
+      <div className="eyebrow">Datos de la clienta</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0" }}>
+        <button className="btn sm" disabled={pending} onClick={download}>Descargar sus datos</button>
+        <button className="btn sm" disabled={pending} onClick={() => setMode(mode === "merge" ? "" : "merge")}>Unir con otra ficha</button>
+        <button className="btn sm" disabled={pending} onClick={() => setMode(mode === "erase" ? "" : "erase")}>Borrar sus datos personales</button>
+      </div>
+      {mode === "erase" && <p className="small">Se borran nombre, teléfono, email y notas. Las ventas quedan (para la contabilidad) con el nombre &quot;Clienta eliminada&quot;. No se puede deshacer. <button className="btn sm" disabled={pending} onClick={erase}>Sí, borrar</button></p>}
+      {mode === "merge" && <div className="small">Las ventas, devoluciones y el saldo de la ficha que elijas pasan a <strong>{c.name}</strong>, y esa ficha se elimina.
+        <input style={{ marginTop: 6 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar la ficha repetida" autoComplete="off" />
+        <div style={{ display: "grid", gap: 2, marginTop: 4 }}>{hits.map((h) => <button key={h.id} className="hit" disabled={pending} onClick={() => merge(h.id)}><span>{h.name}</span><span className="muted small">unir y eliminar esta</span></button>)}</div></div>}
+      <p className="err" role="alert" style={{ margin: 0 }}>{msg}</p>
+    </div>
   );
 }

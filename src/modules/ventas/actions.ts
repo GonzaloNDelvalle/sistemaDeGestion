@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ars } from "@/lib/money";
 import { findDuplicate } from "@/modules/clientas/dedupe";
 import { requireUser } from "@/lib/session";
+import { findCustomers, findSaleVariants } from "./queries";
 import { calcSale, effectiveCash, type PricedMethod } from "./pricing";
 
 export type SaleResult = { ok: true; id: string; number: string; total: number } | { ok: false; error: string };
@@ -125,4 +126,15 @@ export async function createCustomer(input: unknown): Promise<{ ok: true; id: st
   if (dup) return { ok: false, error: `Ya existe una clienta con ese nombre o teléfono: ${dup}. Buscala en la lista.` };
   const c = await db.customer.create({ data: { name: p.data.name, phone: p.data.phone || null } });
   return { ok: true, id: c.id, name: c.name };
+}
+
+/** Búsqueda de productos para Venta y Cambios (sin costos). */
+export async function searchVariants(input: { q: string; cat: string; inStockOnly?: boolean }) {
+  await requireUser();
+  return findSaleVariants({ q: String(input.q ?? "").slice(0, 80), cat: String(input.cat ?? "").slice(0, 40), inStockOnly: !!input.inStockOnly });
+}
+
+export async function searchCustomers(q: string) {
+  await requireUser();
+  return findCustomers(String(q ?? "").slice(0, 80));
 }

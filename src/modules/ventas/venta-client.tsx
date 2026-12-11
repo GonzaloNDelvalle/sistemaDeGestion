@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ars } from "@/lib/money";
 import { parseNum } from "@/lib/number";
 import { listPrice } from "@/lib/money";
-import { matchWords } from "@/lib/text";
 import { CustomerPicker } from "./customer-picker";
+import { useVariantSearch } from "./use-variant-search";
 import type { SaleChannel, SaleCustomer, SaleMethod, SaleVariant } from "./queries";
 import { calcSale } from "./pricing";
 import { confirmSale, createCustomer } from "./actions";
@@ -16,13 +16,13 @@ type Done = { number: string; total: number; summary: string; channel: string };
 const num = parseNum;
 const newId = () => crypto.randomUUID();
 
-export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMethod[]; channels: SaleChannel[]; customers: SaleCustomer[]; surcharge: number; canSeeFees: boolean; maxDiscount: number }) {
-  const { variants, methods, channels, surcharge, canSeeFees, maxDiscount } = props;
+export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMethod[]; channels: SaleChannel[]; categories: { id: string; label: string }[]; surcharge: number; canSeeFees: boolean; maxDiscount: number }) {
+  const { variants, categories, methods, channels, surcharge, canSeeFees, maxDiscount } = props;
   const router = useRouter();
   const [ch, setCh] = useState(channels[0]?.id ?? "");
-  const [custs, setCusts] = useState(props.customers);
+  const [custs, setCusts] = useState<SaleCustomer[]>([]);
   const [cust, setCust] = useState("");
-  const [q, setQ] = useState(""), [cat, setCat] = useState("Todas");
+  const { q, setQ, cat, setCat, hits, loading, byId } = useVariantSearch(variants);
   const [cart, setCart] = useState<{ id: string; q: number }[]>([]);
   const [disc, setDisc] = useState("0"), [reason, setReason] = useState(""), [note, setNote] = useState("");
   const [pays, setPays] = useState<Pay[]>([{ m: methods[0]?.id ?? "", part: "" }]);
@@ -31,10 +31,8 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
   const [done, setDone] = useState<Done | null>(null);
   const [newCust, setNewCust] = useState(false);
 
-  useEffect(() => { setCusts(props.customers); }, [props.customers]);
   const channel = channels.find((c) => c.id === ch);
   const customer = custs.find((c) => c.id === cust);
-  const byId = useMemo(() => new Map(variants.map((v) => [v.id, v])), [variants]);
   const methodById = useMemo(() => new Map(methods.map((m) => [m.id, m])), [methods]);
   const avail = methods.filter((m) => !(m.onlyStore && channel?.kind !== "STORE") && !(m.isStoreCredit && !(customer && customer.balance > 0)));
   // Si el medio elegido deja de estar disponible (cambio de canal o de clienta), vuelve al primero disponible
@@ -43,8 +41,6 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
     setPays((ps) => ps.some((p) => !ok.has(p.m)) ? ps.map((p) => ok.has(p.m) ? p : { ...p, m: avail[0]?.id ?? "" }) : ps);
   }, [ch, cust]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cats = useMemo(() => ["Todas", ...[...new Set(variants.map((v) => v.category))].sort((a, b) => a.localeCompare(b, "es"))], [variants]);
-  const hits = variants.filter((v) => (cat === "Todas" || v.category === cat) && matchWords(`${v.name} ${v.sku} ${v.color ?? ""} ${v.size} ${v.category}`, q)).slice(0, 60);
   const inCart = (id: string) => cart.find((l) => l.id === id)?.q ?? 0;
 
   const discN = Math.min(100, Math.max(0, num(disc) ?? 0));
@@ -93,21 +89,22 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
         <section className="glass panel" aria-label="Productos">
           <h2>Productos</h2>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, SKU, color o talle" autoComplete="off" aria-label="Buscar producto" />
-          <div className="pills" style={{ margin: "12px 0" }}>{cats.map((c) => <button key={c} className={`pill${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
+          <div className="pills" style={{ margin: "12px 0" }}><button className={`pill${cat === "" ? " on" : ""}`} aria-pressed={cat === ""} onClick={() => setCat("")}>Todas</button>{categories.map((c) => <button key={c.id} className={`pill${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>)}</div>
           <div>
             {hits.map((v) => { const free = v.stock - inCart(v.id); return (
               <button key={v.id} className="hit" disabled={free <= 0} onClick={() => add(v.id)}>
                 <span>{v.hex && <span className="sw" style={{ background: v.hex }} />}<strong>{v.name}</strong> · {v.size}{v.color ? ` · ${v.color}` : ""}<br /><span className="muted small">{v.sku} · {free <= 0 ? "sin stock disponible" : `quedan ${free}`}</span></span>
                 <span style={{ textAlign: "right" }}><strong className="num">{ars(v.cash)}</strong><br /><span className="muted small">{v.noSurcharge ? "sin recargo" : `lista ${ars(listPrice(v.cash, surcharge))}`}</span>{v.noSurcharge && <><br /><span className="tag">Sin recargo</span></>}{v.stock > 0 && v.stock <= v.min && <><br /><span className="tag warn">Poco stock</span></>}</span>
               </button>); })}
-            {hits.length === 0 && <p className="muted">{variants.length === 0 ? "Todavía no hay productos cargados." : "Sin resultados."}</p>}
+            {hits.length === 0 && <p className="muted">{loading ? "Buscando…" : !q.trim() && !cat ? "Todavía no hay productos cargados." : "Sin resultados."}</p>}
+            {hits.length >= 40 && <p className="muted small">Mostrando los primeros 40: escribí más del nombre, talle o color para afinar.</p>}
           </div>
         </section>
 
         <section className="glass panel" aria-label="Venta actual">
           <h2>Venta actual</h2>
           <div style={{ display: "flex", gap: 8, alignItems: "end", marginBottom: 12 }}>
-            <div style={{ flex: 1 }}><CustomerPicker customers={custs} value={cust} onChange={setCust} /></div>
+            <div style={{ flex: 1 }}><CustomerPicker customers={custs} value={cust} onChange={(id, c) => { if (c) setCusts((l) => l.some((x) => x.id === c.id) ? l : [...l, c]); setCust(id); }} /></div>
             <button className="btn sm" onClick={() => setNewCust(true)}>+ Nueva</button>
           </div>
           {cart.length ? cart.map((l) => { const v = byId.get(l.id)!; return (

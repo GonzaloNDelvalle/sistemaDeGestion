@@ -31,6 +31,9 @@ function val(c: ExcelJS.CellValue | undefined): string | number | null {
 const str = (c: ExcelJS.CellValue | undefined) => { const v = val(c); return v == null ? "" : String(v).replace(/\s+/g, " ").trim(); };
 const numOf = (c: ExcelJS.CellValue | undefined) => { const v = val(c); if (v == null || v === "") return null; const n = typeof v === "number" ? v : Number(String(v).replace(/[$\s.]/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
+/** El SKU viaja a la web y en direcciones: solo letras, números y guiones ("B&W" → "BW"). */
+export const cleanSku = (v: string) => v.toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9._-]/g, "");
+
 export function parseWorkbook(wb: ExcelJS.Workbook, skuPrefix: string): ImportPlan {
   const errors: string[] = [], warnings: string[] = [];
   const get = (n: string) => wb.worksheets.find((w) => normalizeKey(w.name) === normalizeKey(n));
@@ -59,7 +62,7 @@ export function parseWorkbook(wb: ExcelJS.Workbook, skuPrefix: string): ImportPl
     const ws = get(sheet);
     if (!ws) { (accessories ? warnings : errors).push(`Falta la pestaña ${sheet}.`); continue; }
     for (let r = 2; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r), name = str(row.getCell(2).value), sku = str(row.getCell(1).value);
+      const row = ws.getRow(r), name = str(row.getCell(2).value), sku = cleanSku(str(row.getCell(1).value));
       if (!name && !sku) continue;
       const at = `${sheet}, fila ${r}`;
       const catRaw = str(row.getCell(3).value);

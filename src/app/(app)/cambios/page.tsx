@@ -19,7 +19,7 @@ async function Body() {
   return (
     <>
       <div className="top"><div><h1>Cambios y devoluciones</h1></div></div>
-      <DevolucionesClient returns={returns} variants={data.variants} methods={data.methods} customers={data.customers} surcharge={data.surcharge} canSeeMoney={user.role === "OWNER"} canRefund={user.role === "OWNER" || cfg.sellerCanRefund} />
+      <DevolucionesClient returns={returns} variants={data.variants} methods={data.methods} surcharge={data.surcharge} canSeeMoney={user.role === "OWNER"} canRefund={user.role === "OWNER" || cfg.sellerCanRefund} />
     </>
   );
 }

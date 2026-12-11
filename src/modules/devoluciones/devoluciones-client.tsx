@@ -9,6 +9,7 @@ import { calcSale } from "@/modules/ventas/pricing";
 import { createCustomer } from "@/modules/ventas/actions";
 import type { ReturnRow } from "./queries";
 import { CustomerPicker } from "@/modules/ventas/customer-picker";
+import { useVariantSearch } from "@/modules/ventas/use-variant-search";
 import { cancelReturn, receiveReturn, registerReturn, searchSales, type FoundSale } from "./actions";
 
 const KIND: Record<string, string> = { REFUND: "Devolución", CREDIT: "Devolución", EXCHANGE: "Cambio" };
@@ -26,7 +27,7 @@ function resolution(r: ReturnRow) {
 }
 const statusTag = (r: ReturnRow): [string, string] => r.status === "CANCELLED" ? ["Cancelada", ""] : r.status === "PENDING_RECEIPT" ? ["Falta recibir la prenda", "warn"] : r.lines.some((l) => l.condition === "DAMAGED") ? ["Recibida (con daño)", "bad"] : ["Recibida", "ok"];
 
-type Props = { returns: ReturnRow[]; variants: SaleVariant[]; methods: SaleMethod[]; customers: SaleCustomer[]; surcharge: number; canSeeMoney: boolean; canRefund: boolean };
+type Props = { returns: ReturnRow[]; variants: SaleVariant[]; methods: SaleMethod[]; surcharge: number; canSeeMoney: boolean; canRefund: boolean };
 
 export function DevolucionesClient(props: Props) {
   const { returns, canSeeMoney } = props;
@@ -130,21 +131,21 @@ function DetailDialog({ r, canCancel, onClose }: { r: ReturnRow; canCancel: bool
 }
 
 /* ===== Asistente de alta ===== */
-function Wizard({ variants, methods, customers: initialCusts, surcharge, canRefund, onClose }: Props & { onClose: () => void }) {
+function Wizard({ variants, methods, surcharge, canRefund, onClose }: Props & { onClose: () => void }) {
   const router = useRouter(), d = useDlg(onClose);
   const [step, setStep] = useState(1);
   const [sq, setSq] = useState(""), [found, setFound] = useState<FoundSale[] | null>(null);
   const [sale, setSale] = useState<FoundSale | null>(null), [sel, setSel] = useState<Record<string, number>>({});
   const [kind, setKind] = useState<"RETURN" | "EXCHANGE">("RETURN"), [reason, setReason] = useState(REASONS[0]);
   const [res, setRes] = useState<"REFUND" | "CREDIT">(canRefund ? "REFUND" : "CREDIT"), [via, setVia] = useState<"same" | "cash" | "transfer">("same");
-  const [custs, setCusts] = useState(initialCusts), [cust, setCust] = useState(""), [newC, setNewC] = useState(false);
-  const [nq, setNq] = useState(""), [nl, setNl] = useState<{ id: string; q: number }[]>([]), [method, setMethod] = useState(methods.find((m) => !m.isStoreCredit && !m.list)?.id ?? "");
+  const [custs, setCusts] = useState<SaleCustomer[]>([]), [cust, setCust] = useState(""), [newC, setNewC] = useState(false);
+  const [nl, setNl] = useState<{ id: string; q: number }[]>([]), [method, setMethod] = useState(methods.find((m) => !m.isStoreCredit && !m.list)?.id ?? "");
   const [now, setNow] = useState<"" | "OK" | "DAMAGED">("");
   const [err, setErr] = useState(""), [pending, start] = useTransition(), [requestId] = useState(newId);
   const [done, setDone] = useState<{ number: string; ex: string | null; text: string } | null>(null);
 
   useEffect(() => { const t = setTimeout(() => { searchSales(sq).then(setFound); }, 250); return () => clearTimeout(t); }, [sq]);
-  const byId = useMemo(() => new Map(variants.map((v) => [v.id, v])), [variants]);
+  const { q: nq, setQ: setNq, hits: foundHits, byId } = useVariantSearch(variants, true);
 
   const retLines = sale ? sale.lines.filter((l) => (sel[l.id] ?? 0) > 0).map((l) => { const q = sel[l.id]; return { l, q, amount: q === l.left ? l.refundable : Math.round((l.refundable * q) / l.left) }; }) : [];
   const R = retLines.reduce((a, x) => a + x.amount, 0);
@@ -155,10 +156,10 @@ function Wizard({ variants, methods, customers: initialCusts, surcharge, canRefu
   const leftover = ex ? Math.max(-diff, 0) : R;
   const needsRes = leftover > 0.5, needCust = needsRes && res === "CREDIT";
   const payMethods = methods.filter((x) => !x.isStoreCredit && !(x.onlyStore && sale?.channelKind !== "STORE" && sale?.channelKind !== "WEB"));
-  const hits = variants.filter((v) => v.stock > 0 && matchWords(`${v.name} ${v.color ?? ""} ${v.size} ${v.sku}`, nq)).slice(0, 5);
+  const hits = foundHits.slice(0, 5);
   const custName = custs.find((c) => c.id === cust)?.name;
 
-  const pick = (s: FoundSale) => { setSale(s); setSel({}); setCust(s.customerId ?? ""); setErr(""); };
+  const pick = (s: FoundSale) => { setSale(s); setSel({}); setCust(s.customerId ?? ""); if (s.customerId) setCusts((l) => l.some((x) => x.id === s.customerId) ? l : [...l, { id: s.customerId!, name: s.customerName ?? "", balance: 0 }]); setErr(""); };
   const setQ = (id: string, dl: number, max: number) => setSel((o) => ({ ...o, [id]: Math.max(0, Math.min(max, (o[id] ?? 0) + dl)) }));
   const addNew = (id: string) => { setErr(""); setNl((l) => l.some((x) => x.id === id) ? l.map((x) => x.id === id ? { ...x, q: Math.min(x.q + 1, byId.get(id)!.stock) } : x) : [...l, { id, q: 1 }]); };
   const setNQ = (id: string, dl: number) => setNl((l) => l.flatMap((x) => x.id !== id ? [x] : (x.q + dl <= 0 ? [] : [{ ...x, q: Math.min(x.q + dl, byId.get(id)!.stock) }])));
@@ -246,7 +247,7 @@ function Wizard({ variants, methods, customers: initialCusts, surcharge, canRefu
                 <option value="same">Por el mismo medio de la venta ({sale?.pay})</option><option value="cash">En efectivo</option><option value="transfer">Por transferencia</option></select></label>}
             </>}
             <div style={{ display: "flex", gap: 8, alignItems: "end", marginTop: 14 }}>
-              <div style={{ flex: 1 }}><CustomerPicker customers={custs} value={cust} onChange={setCust} label={`Clienta ${needCust ? "(obligatoria para el saldo a favor)" : "(opcional)"}`} emptyText={sale?.customerId ? "Sin asignar" : "Sin clienta registrada"} /></div>
+              <div style={{ flex: 1 }}><CustomerPicker customers={custs} value={cust} onChange={(id, c) => { if (c) setCusts((l) => l.some((x) => x.id === c.id) ? l : [...l, c]); setCust(id); }} label={`Clienta ${needCust ? "(obligatoria para el saldo a favor)" : "(opcional)"}`} emptyText={sale?.customerId ? "Sin asignar" : "Sin clienta registrada"} /></div>
               <button className="btn" onClick={() => setNewC(true)}>+ Nueva</button>
             </div>
           </>}

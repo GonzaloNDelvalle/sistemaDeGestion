@@ -152,7 +152,7 @@ Salieron de revisar lo construido desde tres miradas (desarrollo, diseño, usuar
 
 ### Clientas (hecho 11/12/2026)
 - Hecho: buscador por palabras, ficha con compras y movimientos del saldo a favor, alta y edición, desactivar (dueña), detección de duplicados por nombre o teléfono; Venta y Cambios usan el buscador de clientas (`CustomerPicker`).
-- Pendiente: pedido de borrado o exportación de los datos de una clienta (Ley 25.326); combinar dos fichas duplicadas.
+- Hecho: descargar los datos de una clienta, borrar sus datos personales (anonimizar) y unir fichas duplicadas (solo dueña); listado paginado.
 
 ### Compras y proveedores (etapa 5)
 - **Incluir**: costo promedio ponderado + costo de reposición, prorrateo de gastos de la compra, y una forma de **anular o corregir** una compra (recalcula el costo promedio y el stock).
@@ -172,7 +172,7 @@ Salieron de revisar lo construido desde tres miradas (desarrollo, diseño, usuar
 ### Ventas (hecha: mejoras que quedan)
 - Hecho (11/12/2026): búsqueda por palabras sueltas, precio de lista junto al efectivo, aviso si los precios cambiaron antes de confirmar (se manda el total esperado), bloqueo del saldo a favor ante dos ventas a la vez, resumen para compartir por WhatsApp, listado y anulación.
 - **Pendiente**: reservar o descontar en la web cuando exista el conector; ticket imprimible si lo piden.
-- **Evitar**: cargar la lista completa de variantes y clientas en el navegador cuando el catálogo crezca (paginar o buscar en el servidor).
+- Hecho (11/12/2026): la búsqueda de productos y clientas se hace en el servidor (de a 40), no se carga el catálogo entero.
 
 ### Cambios y devoluciones (hecha: mejoras que quedan)
 - Hecho (11/12/2026): "recibir ahora" cuando la prenda está en el local, cancelar una devolución pendiente (dueña; descuenta el saldo a favor si no se usó), los cancelados no cuentan en los números.

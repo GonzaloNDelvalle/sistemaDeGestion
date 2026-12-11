@@ -1,15 +1,28 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { pageOf, PRODUCT_PAGE } from "@/lib/paging";
+import { productIdsMatching } from "@/lib/search";
 
 export type ProductRow = {
   id: string; name: string; categoryId: string; category: string; cashPrice: number; discount: number; noSurcharge: boolean; syncToWeb: boolean; archived: boolean; notes: string;
   variants: { id: string; sku: string; sizeId: string; size: string; colorId: string | null; color: string | null; hex: string | null; priceOverride: number | null; stock: number; minStock: number | null; hasCost: boolean }[];
 };
 
-export async function getProductos() {
+export type ProductFilters = { q: string; cat: string; noCost: boolean; archived: boolean; page: string | string[] | undefined };
+
+export async function getProductos(f: ProductFilters) {
+  const ids = await productIdsMatching(f.q);
+  const where = {
+    status: f.archived ? ("ARCHIVED" as const) : ("ACTIVE" as const),
+    ...(ids ? { id: { in: ids } } : {}),
+    ...(f.cat ? { categoryId: f.cat } : {}),
+    ...(f.noCost ? { variants: { some: { avgCost: null } } } : {}),
+  };
+  const total = await db.product.count({ where });
+  const { page, pages } = pageOf(f.page, total, PRODUCT_PAGE);
   const [s, products, categories, sizes, colors] = await Promise.all([
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
-    db.product.findMany({ orderBy: { name: "asc" }, include: { category: { include: { parent: true } }, variants: { orderBy: { size: { sortOrder: "asc" } }, include: { size: true, color: true } } } }),
+    db.product.findMany({ where, orderBy: { name: "asc" }, skip: (page - 1) * PRODUCT_PAGE, take: PRODUCT_PAGE, include: { category: { include: { parent: true } }, variants: { orderBy: { size: { sortOrder: "asc" } }, include: { size: true, color: true } } } }),
     db.category.findMany({ include: { parent: true }, orderBy: { name: "asc" } }),
     db.size.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     db.color.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
@@ -21,7 +34,7 @@ export async function getProductos() {
       priceOverride: v.cashPriceOverride ? Number(v.cashPriceOverride) : null, stock: v.stock, minStock: v.minStock, hasCost: v.avgCost != null })),
   }));
   return {
-    rows,
+    rows, total, page, pages,
     options: {
       categories: categories.map((c) => ({ id: c.id, label: c.parent ? `${c.parent.name} › ${c.name}` : c.name })).sort((a, b) => a.label.localeCompare(b.label, "es")),
       sizes: sizes.map((x) => ({ id: x.id, name: x.name })), colors: colors.map((x) => ({ id: x.id, name: x.name, hex: x.hexCode })),

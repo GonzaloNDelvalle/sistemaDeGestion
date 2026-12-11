@@ -1,24 +1,25 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Pager, SearchBox, useUrlFilters } from "@/components/url-filters";
 import { ars, listPrice } from "@/lib/money";
+import { PRODUCT_PAGE } from "@/lib/paging";
 import { parseNum } from "@/lib/number";
 import type { ProductRow } from "./queries";
 import { saveProduct } from "./actions";
 
 type Props = {
-  rows: ProductRow[]; surcharge: number; rounding: number; defaultMin: number;
+  rows: ProductRow[]; total: number; page: number; pages: number; surcharge: number; rounding: number; defaultMin: number;
   options: { categories: { id: string; label: string }[]; sizes: { id: string; name: string }[]; colors: { id: string; name: string; hex: string }[] };
 };
 
 export function ProductosClient(props: Props) {
-  const { rows, surcharge, rounding, options } = props;
-  const [q, setQ] = useState(""), [cat, setCat] = useState("Todas"), [noCost, setNoCost] = useState(false), [archived, setArchived] = useState(false);
+  const { rows, total, page, pages, surcharge, rounding, options } = props;
+  const f = useUrlFilters();
+  const cat = f.get("cat"), noCost = f.get("nocost") === "1", archived = f.get("arch") === "1";
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<ProductRow | "new" | null>(null);
-  const cats = useMemo(() => ["Todas", ...new Set(rows.map((r) => r.category))].sort((a, b) => (a === "Todas" ? -1 : b === "Todas" ? 1 : a.localeCompare(b, "es"))), [rows]);
-  const shown = rows.filter((p) => p.archived === archived && (cat === "Todas" || p.category === cat) && (!noCost || p.variants.some((v) => !v.hasCost)) &&
-    (!q || `${p.name} ${p.variants.map((v) => `${v.sku} ${v.color ?? ""}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
+  const shown = rows;
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const eff = (p: ProductRow, o: number | null) => (o ?? p.cashPrice) * (1 - p.discount / 100);
 
@@ -28,9 +29,9 @@ export function ProductosClient(props: Props) {
         <button className="btn primary" onClick={() => setEdit("new")}>+ Nuevo producto</button></div>
       <section className="glass panel">
         <div className="filters">
-          <label className="field" style={{ flex: 2 }}>Buscar<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, SKU o color" autoComplete="off" /></label>
-          <label className="field">Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <div className="pills"><button className={`pill${noCost ? " on" : ""}`} aria-pressed={noCost} onClick={() => setNoCost(!noCost)}>Sin costo</button><button className={`pill${archived ? " on" : ""}`} aria-pressed={archived} onClick={() => setArchived(!archived)}>Archivados</button></div>
+          <SearchBox placeholder="Nombre, SKU o color" />
+          <label className="field">Categoría<select value={cat} onChange={(e) => f.set({ cat: e.target.value || null })}><option value="">Todas</option>{options.categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+          <div className="pills"><button className={`pill${noCost ? " on" : ""}`} aria-pressed={noCost} onClick={() => f.set({ nocost: noCost ? null : "1" })}>Sin costo</button><button className={`pill${archived ? " on" : ""}`} aria-pressed={archived} onClick={() => f.set({ arch: archived ? null : "1" })}>Archivados</button></div>
         </div>
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th /><th>Producto</th><th className="r">Variantes</th><th className="r">Efec. / transf.</th><th className="r">Lista</th><th className="r">Stock</th><th>En la web</th><th /></tr></thead><tbody>
           {shown.map((p) => {
@@ -50,8 +51,9 @@ export function ProductosClient(props: Props) {
               </tbody></table></td></tr>,
             ];
           })}
-          {shown.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: "center", padding: 30 }}>{rows.length === 0 ? "Todavía no hay productos. Podés importarlos desde Importar y exportar o crear uno nuevo." : "Ningún producto coincide con los filtros."}</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: "center", padding: 30 }}>{total === 0 && !f.get("q") && !cat && !noCost && !archived ? "Todavía no hay productos. Podés importarlos desde Importar y exportar o crear uno nuevo." : "Ningún producto coincide con los filtros."}</td></tr>}
         </tbody></table></div>
+        <Pager page={page} pages={pages} total={total} size={PRODUCT_PAGE} />
       </section>
       {edit && <ProductDialog key={edit === "new" ? "new" : edit.id} product={edit === "new" ? null : edit} {...props} onClose={() => setEdit(null)} />}
     </>
