@@ -3,6 +3,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ars } from "@/lib/money";
 import { parseNum } from "@/lib/number";
+import { listPrice } from "@/lib/money";
+import { matchWords } from "@/lib/text";
+import { CustomerPicker } from "./customer-picker";
 import type { SaleChannel, SaleCustomer, SaleMethod, SaleVariant } from "./queries";
 import { calcSale } from "./pricing";
 import { confirmSale, createCustomer } from "./actions";
@@ -41,7 +44,7 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
   }, [ch, cust]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cats = useMemo(() => ["Todas", ...[...new Set(variants.map((v) => v.category))].sort((a, b) => a.localeCompare(b, "es"))], [variants]);
-  const hits = variants.filter((v) => (cat === "Todas" || v.category === cat) && (!q || `${v.name} ${v.sku} ${v.color ?? ""} ${v.size}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 60);
+  const hits = variants.filter((v) => (cat === "Todas" || v.category === cat) && matchWords(`${v.name} ${v.sku} ${v.color ?? ""} ${v.size} ${v.category}`, q)).slice(0, 60);
   const inCart = (id: string) => cart.find((l) => l.id === id)?.q ?? 0;
 
   const discN = Math.min(100, Math.max(0, num(disc) ?? 0));
@@ -70,7 +73,7 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
       const r = await confirmSale({
         requestId, channelId: ch, customerId: cust || null,
         lines: cart.map((l) => ({ variantId: l.id, qty: l.q })), discountPercent: discN, discountReason: discN > 0 ? reason : null, notes: note || null,
-        payments: pays.map((p) => ({ methodId: p.m, part: num(p.part) })),
+        payments: pays.map((p) => ({ methodId: p.m, part: num(p.part) })), expectedTotal: calc.total,
       });
       if (!r.ok) { setErr(r.error); router.refresh(); return; }
       setDone({ number: r.number, total: r.total, channel: channel?.name ?? "", summary: cart.map((l) => `${l.q}× ${byId.get(l.id)!.name} ${byId.get(l.id)!.size}`).join(", ") });
@@ -84,18 +87,18 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
     <>
       <div className="top" style={{ marginTop: -8 }}>
         <p className="muted" style={{ margin: 0 }}>Se arma a precio efectivo / transferencia; el recargo de lista (+{surcharge}%) se aplica según el medio de pago.</p>
-        <div className="pills" role="group" aria-label="Canal">{channels.map((c) => <button key={c.id} className={`pill${ch === c.id ? " on" : ""}`} onClick={() => { setCh(c.id); setErr(""); }}>{c.name}</button>)}</div>
+        <div className="pills" role="group" aria-label="Canal">{channels.map((c) => <button key={c.id} className={`pill${ch === c.id ? " on" : ""}`} aria-pressed={ch === c.id} onClick={() => { setCh(c.id); setErr(""); }}>{c.name}</button>)}</div>
       </div>
       <div className="sale-grid">
         <section className="glass panel" aria-label="Productos">
           <h2>Productos</h2>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, SKU, color o talle" autoComplete="off" aria-label="Buscar producto" />
-          <div className="pills" style={{ margin: "12px 0" }}>{cats.map((c) => <button key={c} className={`pill${cat === c ? " on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}</div>
+          <div className="pills" style={{ margin: "12px 0" }}>{cats.map((c) => <button key={c} className={`pill${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
           <div>
             {hits.map((v) => { const free = v.stock - inCart(v.id); return (
               <button key={v.id} className="hit" disabled={free <= 0} onClick={() => add(v.id)}>
                 <span>{v.hex && <span className="sw" style={{ background: v.hex }} />}<strong>{v.name}</strong> · {v.size}{v.color ? ` · ${v.color}` : ""}<br /><span className="muted small">{v.sku} · {free <= 0 ? "sin stock disponible" : `quedan ${free}`}</span></span>
-                <span style={{ textAlign: "right" }}><strong className="num">{ars(v.cash)}</strong>{v.noSurcharge && <><br /><span className="tag">Sin recargo</span></>}{v.stock > 0 && v.stock <= v.min && <><br /><span className="tag warn">Poco stock</span></>}</span>
+                <span style={{ textAlign: "right" }}><strong className="num">{ars(v.cash)}</strong><br /><span className="muted small">{v.noSurcharge ? "sin recargo" : `lista ${ars(listPrice(v.cash, surcharge))}`}</span>{v.noSurcharge && <><br /><span className="tag">Sin recargo</span></>}{v.stock > 0 && v.stock <= v.min && <><br /><span className="tag warn">Poco stock</span></>}</span>
               </button>); })}
             {hits.length === 0 && <p className="muted">{variants.length === 0 ? "Todavía no hay productos cargados." : "Sin resultados."}</p>}
           </div>
@@ -104,7 +107,7 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
         <section className="glass panel" aria-label="Venta actual">
           <h2>Venta actual</h2>
           <div style={{ display: "flex", gap: 8, alignItems: "end", marginBottom: 12 }}>
-            <label className="field" style={{ flex: 1 }}>Clienta (opcional)<select value={cust} onChange={(e) => setCust(e.target.value)}><option value="">Sin clienta</option>{custs.map((c) => <option key={c.id} value={c.id}>{c.name}{c.balance > 0 ? ` · saldo ${ars(c.balance)}` : ""}</option>)}</select></label>
+            <div style={{ flex: 1 }}><CustomerPicker customers={custs} value={cust} onChange={setCust} /></div>
             <button className="btn sm" onClick={() => setNewCust(true)}>+ Nueva</button>
           </div>
           {cart.length ? cart.map((l) => { const v = byId.get(l.id)!; return (
@@ -159,7 +162,9 @@ function DoneDialog({ done, onClose }: { done: Done; onClose: () => void }) {
         <div className="mid num" style={{ marginBottom: 6 }}>{ars(done.total)}</div>
         <p className="muted small">{done.summary}</p>
         <p className="small muted">El stock se descontó y quedó el movimiento en el historial.</p>
-        <button className="btn primary" style={{ width: "100%", marginTop: 14 }} onClick={() => ref.current?.close()}>Nueva venta</button>
+        <a className="btn" style={{ width: "100%", marginTop: 14, display: "block", textAlign: "center" }} target="_blank" rel="noopener noreferrer"
+          href={`https://wa.me/?text=${encodeURIComponent(`Compra ${done.number}: ${done.summary}. Total ${ars(done.total)}. ¡Gracias!`)}`}>Compartir por WhatsApp</a>
+        <button className="btn primary" style={{ width: "100%", marginTop: 8 }} onClick={() => ref.current?.close()}>Nueva venta</button>
       </div>
     </dialog>
   );

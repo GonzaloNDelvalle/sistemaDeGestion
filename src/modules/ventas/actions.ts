@@ -1,6 +1,8 @@
 "use server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { ars } from "@/lib/money";
+import { findDuplicate } from "@/modules/clientas/dedupe";
 import { requireUser } from "@/lib/session";
 import { calcSale, effectiveCash, type PricedMethod } from "./pricing";
 
@@ -15,6 +17,8 @@ const saleSchema = z.object({
   discountReason: z.string().trim().max(120).nullable(),
   notes: z.string().trim().max(300).nullable(),
   payments: z.array(z.object({ methodId: z.string().min(1), part: z.number().min(0).nullable() })).min(1, "Elegí un medio de pago").max(6),
+  /** Lo que la pantalla le mostró a quien vende: si los precios cambiaron mientras tanto, no se cobra otra cosa en silencio. */
+  expectedTotal: z.number().min(0).nullable(),
 });
 
 class SaleError extends Error {}
@@ -64,9 +68,15 @@ export async function confirmSale(input: unknown): Promise<SaleResult> {
       if (calc.base <= 0 || calc.target <= 0) throw new SaleError("La venta no tiene importe.");
       if (Math.abs(calc.sumParts - calc.target) > 1) throw new SaleError(calc.sumParts > calc.target ? "Los medios de pago superan el total." : "Falta cubrir parte del total.");
 
+      if (d.expectedTotal != null && Math.abs(calc.total - d.expectedTotal) > 0.5) {
+        throw new SaleError(`Los precios cambiaron mientras armabas la venta: el total ahora es ${ars(calc.total)} (en pantalla decía ${ars(d.expectedTotal)}). Revisá y confirmá de nuevo.`);
+      }
+
       // Saldo a favor
       const creditUsed = calc.payments.filter((x) => rowOf.get(x.methodId)?.isStoreCredit).reduce((a, x) => a + x.charged, 0);
       if (creditUsed > 0) {
+        // Se bloquea la ficha de la clienta: dos ventas a la vez no pueden gastar el mismo saldo
+        await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${d.customerId} FOR UPDATE`;
         const sum = await tx.customerCredit.aggregate({ where: { customerId: d.customerId! }, _sum: { amount: true } });
         if (creditUsed > Number(sum._sum.amount ?? 0) + 0.5) throw new SaleError("El saldo a favor no alcanza.");
       }
@@ -111,6 +121,8 @@ export async function createCustomer(input: unknown): Promise<{ ok: true; id: st
   await requireUser();
   const p = customerSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Datos inválidos" };
+  const dup = await findDuplicate(p.data.name, p.data.phone);
+  if (dup) return { ok: false, error: `Ya existe una clienta con ese nombre o teléfono: ${dup}. Buscala en la lista.` };
   const c = await db.customer.create({ data: { name: p.data.name, phone: p.data.phone || null } });
   return { ok: true, id: c.id, name: c.name };
 }

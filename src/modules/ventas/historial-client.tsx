@@ -32,7 +32,7 @@ export function HistorialClient({ initial, channels, isOwner }: { initial: SaleR
     <>
       <section className="glass panel" style={{ marginBottom: 16 }}>
         <div className="pills" role="group" aria-label="Período" style={{ marginBottom: 12 }}>
-          {RANGES.map(([d, l]) => <button key={d} className={`pill${days === d ? " on" : ""}`} onClick={() => setDays(d)}>{l}</button>)}
+          {RANGES.map(([d, l]) => <button key={d} className={`pill${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>)}
         </div>
         <form className="field-row" style={{ alignItems: "end" }} onSubmit={(e) => { e.preventDefault(); load(); }}>
           <label className="field">Número o clienta<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej.: L-0012 o María" maxLength={60} /></label>

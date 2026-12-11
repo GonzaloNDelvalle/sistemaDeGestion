@@ -103,6 +103,8 @@ body {
 #nav a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; color: var(--ink); text-decoration: none; transition: background .15s; }
 #nav a:hover { background: rgba(255, 255, 255, .65); }
 #nav a.on { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+#nav .soon-item { display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: var(--muted); cursor: default; }
+#nav .soon-item .tag { margin-left: auto; font-size: 11px; padding: 2px 8px; }
 #nav .ico { width: 20px; text-align: center; opacity: .85; }
 .side-foot { margin-top: auto; padding: 12px 6px 0; }
 .top { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }

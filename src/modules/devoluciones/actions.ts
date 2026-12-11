@@ -1,10 +1,27 @@
 "use server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireRole, requireUser } from "@/lib/session";
 import { calcSale, effectiveCash, type PricedMethod } from "@/modules/ventas/pricing";
 
 class RetError extends Error {}
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+/** Recibe las prendas de una devolución: en buen estado vuelven al stock; dañadas quedan como merma y no vuelven. */
+async function applyReceipt(tx: Tx, ret: { id: string; number: string; lines: { id: string; variantId: string; quantity: number }[] }, conditionOf: (lineId: string) => "OK" | "DAMAGED" | undefined, userId: string) {
+  for (const l of ret.lines) {
+    const c = conditionOf(l.id);
+    if (!c) throw new RetError("Falta revisar una prenda.");
+    await tx.returnLine.update({ where: { id: l.id }, data: { condition: c } });
+    if (c === "OK") {
+      const v = await tx.variant.update({ where: { id: l.variantId }, data: { stock: { increment: l.quantity } }, select: { stock: true } });
+      await tx.stockMovement.create({ data: { variantId: l.variantId, delta: l.quantity, type: "RETURN", stockAfter: v.stock, refType: "Return", refId: ret.id, userId, note: ret.number } });
+    } else {
+      const v = await tx.variant.findUniqueOrThrow({ where: { id: l.variantId }, select: { stock: true } });
+      await tx.stockMovement.create({ data: { variantId: l.variantId, delta: 0, type: "SHRINKAGE", stockAfter: v.stock, refType: "Return", refId: ret.id, userId, note: `${ret.number} (dañada, no vuelve al stock)` } });
+    }
+  }
+}
 
 /* ===== Buscar la venta original ===== */
 export type FoundSale = {
@@ -47,6 +64,8 @@ const schema = z.object({
   resolution: z.enum(["REFUND", "CREDIT"]).nullable(),
   refundVia: z.enum(["same", "cash", "transfer"]).nullable(),
   customerId: z.string().nullable(),
+  /** Si la prenda ya está en el local: se recibe en el momento (estado de todas las prendas). */
+  receiveNow: z.enum(["OK", "DAMAGED"]).nullable(),
   exchange: z.object({ lines: z.array(z.object({ variantId: z.string().min(1), qty: z.number().int().min(1).max(1000) })).min(1, "Elegí la prenda que se lleva").max(50), methodId: z.string().min(1) }).nullable(),
 });
 const VIA: Record<string, string> = { same: "Mismo medio de la venta", cash: "Efectivo", transfer: "Transferencia" };
@@ -154,7 +173,12 @@ export async function registerReturn(input: unknown): Promise<RegisterResult> {
           amount: R, refundAmount, creditAmount, refundVia: refundAmount > 0 ? VIA[d.refundVia ?? "same"] : null, customerId, reason: d.reason, exchangeSaleId, userId: me.id,
           lines: { create: retLines.map((x) => ({ saleLineId: x.line.id, variantId: x.line.variantId, quantity: x.qty, amount: x.amount })) },
         },
+        include: { lines: true },
       });
+      if (d.receiveNow) {
+        await tx.return.update({ where: { id: ret.id }, data: { status: "RECEIVED", receivedAt: new Date(), receivedById: me.id } });
+        await applyReceipt(tx, ret, () => d.receiveNow!, me.id);
+      }
       if (creditAmount > 0) await tx.customerCredit.create({ data: { customerId: customerId!, amount: creditAmount, type: "RETURN", refType: "Return", refId: ret.id, userId: me.id, note: number } });
       return { number, exchangeSale: exchangeNumber };
     }, { timeout: 20000 });
@@ -178,25 +202,42 @@ export async function receiveReturn(input: unknown): Promise<{ ok: true } | { ok
     await db.$transaction(async (tx) => {
       // Marca primero: si dos personas reciben a la vez, solo una pasa
       const claimed = await tx.return.updateMany({ where: { id: p.data.returnId, status: "PENDING_RECEIPT" }, data: { status: "RECEIVED", receivedAt: new Date(), receivedById: me.id } });
-      if (claimed.count === 0) throw new RetError("Esta devolución ya fue recibida.");
+      if (claimed.count === 0) throw new RetError("Esta devolución ya fue recibida o cancelada.");
       const ret = await tx.return.findUniqueOrThrow({ where: { id: p.data.returnId }, include: { lines: true } });
-      for (const l of ret.lines) {
-        const c = p.data.conditions.find((x) => x.lineId === l.id)?.condition;
-        if (!c) throw new RetError("Falta revisar una prenda.");
-        await tx.returnLine.update({ where: { id: l.id }, data: { condition: c } });
-        if (c === "OK") {
-          const v = await tx.variant.update({ where: { id: l.variantId }, data: { stock: { increment: l.quantity } }, select: { stock: true } });
-          await tx.stockMovement.create({ data: { variantId: l.variantId, delta: l.quantity, type: "RETURN", stockAfter: v.stock, refType: "Return", refId: ret.id, userId: me.id, note: ret.number } });
-        } else {
-          const v = await tx.variant.findUniqueOrThrow({ where: { id: l.variantId }, select: { stock: true } });
-          await tx.stockMovement.create({ data: { variantId: l.variantId, delta: 0, type: "SHRINKAGE", stockAfter: v.stock, refType: "Return", refId: ret.id, userId: me.id, note: `${ret.number} (dañada, no vuelve al stock)` } });
-        }
-      }
+      await applyReceipt(tx, ret, (id) => p.data.conditions.find((x) => x.lineId === id)?.condition, me.id);
     }, { timeout: 20000 });
     return { ok: true };
   } catch (e) {
     if (e instanceof RetError) return { ok: false, error: e.message };
     console.error("receiveReturn", e);
     return { ok: false, error: "No se pudo registrar la recepción." };
+  }
+}
+
+/* ===== Cancelar una devolución que todavía no se recibió ===== */
+/** Solo la dueña. Libera las prendas para poder devolverlas de nuevo y, si se había dejado saldo a favor, lo descuenta (si la clienta ya lo usó, no se puede). El reintegro de dinero, si se entregó, se resuelve a mano. */
+export async function cancelReturn(returnId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireRole("OWNER");
+  try {
+    await db.$transaction(async (tx) => {
+      const ret = await tx.return.findUnique({ where: { id: returnId } });
+      if (!ret) throw new RetError("La devolución no existe.");
+      if (ret.kind === "EXCHANGE") throw new RetError("Un cambio no se cancela: la prenda nueva ya se vendió. Registrá una devolución de esa venta.");
+      if (ret.status !== "PENDING_RECEIPT") throw new RetError(ret.status === "RECEIVED" ? "Ya se recibió: no se puede cancelar." : "Ya estaba cancelada.");
+      const claimed = await tx.return.updateMany({ where: { id: ret.id, status: "PENDING_RECEIPT" }, data: { status: "CANCELLED" } });
+      if (claimed.count === 0) throw new RetError("La devolución cambió mientras tanto. Actualizá la pantalla.");
+      const credit = Number(ret.creditAmount);
+      if (credit > 0 && ret.customerId) {
+        await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${ret.customerId} FOR UPDATE`;
+        const sum = await tx.customerCredit.aggregate({ where: { customerId: ret.customerId }, _sum: { amount: true } });
+        if (Number(sum._sum.amount ?? 0) + 0.5 < credit) throw new RetError("La clienta ya usó ese saldo a favor: no se puede cancelar.");
+        await tx.customerCredit.create({ data: { customerId: ret.customerId, amount: -credit, type: "MANUAL", refType: "Return", refId: ret.id, userId: me.id, note: `${ret.number} cancelada` } });
+      }
+    }, { timeout: 20000 });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof RetError) return { ok: false, error: e.message };
+    console.error("cancelReturn", e);
+    return { ok: false, error: "No se pudo cancelar." };
   }
 }

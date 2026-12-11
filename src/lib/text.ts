@@ -20,3 +20,11 @@ export function colorCode(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return (letters(words[0] ?? "").slice(0, 3) + words.slice(1).map((w) => letters(w)[0] ?? "").join("")) || "X";
 }
+
+/** Búsqueda por palabras sueltas, sin importar mayúsculas, acentos ni el orden: "remera negro" encuentra "Remera Lila · M · Negro". */
+export function matchWords(haystack: string, query: string): boolean {
+  const words = normalizeKey(query).split(" ").filter(Boolean);
+  if (!words.length) return true;
+  const h = normalizeKey(haystack);
+  return words.every((w) => h.includes(w));
+}

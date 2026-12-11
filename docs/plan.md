@@ -146,13 +146,13 @@ Salieron de revisar lo construido desde tres miradas (desarrollo, diseño, usuar
 - **Evitar**: un monto que cambia entre lo que ve la usuaria y lo que se confirma sin avisarle (confirmar con el total esperado).
 - **Reportes** (etapa 6): excluir ventas `VOIDED`; el medio interno "Crédito por cambio" no es dinero cobrado; restar devoluciones y reintegros del período en que ocurren (y mostrar a qué venta pertenecen); un cambio no cuenta dos veces la prenda.
 
-### Inicio
-- **Incluir**: ventas de hoy (cantidad y total, por medio de pago), stock bajo y agotado, devoluciones pendientes de recibir, alertas. La vendedora, al entrar, debe llegar directo a Venta (o ver un Inicio con sus atajos).
-- **Evitar**: un Inicio vacío con un cartel.
+### Inicio (hecho 11/12/2026)
+- Hecho: ventas y cobrado del día por medio de pago, devuelto hoy (dueña), prendas para recibir, stock agotado y bajo; la campanita avisa lo mismo. Atajos a Nueva venta, Ventas y Stock.
+- Pendiente: alertas de venta web y margen bajo (etapas 4 y 6); la vendedora hoy entra a este Inicio (si molesta, mandarla directo a Venta).
 
-### Clientas
-- **Incluir**: buscador (nombre, teléfono), ficha con compras, saldo a favor y su historial de movimientos, alta y edición, desactivar (no borrar), detección de duplicados por nombre/teléfono, y que Venta y Cambios usen un buscador y no un `<select>`.
-- **Incluir**: datos personales mínimos; exportables y borrables si la clienta lo pide (Ley 25.326, protección de datos personales).
+### Clientas (hecho 11/12/2026)
+- Hecho: buscador por palabras, ficha con compras y movimientos del saldo a favor, alta y edición, desactivar (dueña), detección de duplicados por nombre o teléfono; Venta y Cambios usan el buscador de clientas (`CustomerPicker`).
+- Pendiente: pedido de borrado o exportación de los datos de una clienta (Ley 25.326); combinar dos fichas duplicadas.
 
 ### Compras y proveedores (etapa 5)
 - **Incluir**: costo promedio ponderado + costo de reposición, prorrateo de gastos de la compra, y una forma de **anular o corregir** una compra (recalcula el costo promedio y el stock).
@@ -169,12 +169,14 @@ Salieron de revisar lo construido desde tres miradas (desarrollo, diseño, usuar
 - **Incluir**: total vendido siempre; ganancia solo de ventas con costo y el % de ventas cubiertas; por período, canal, medio de pago, producto y categoría; margen bajo.
 - **Evitar**: mostrar una ganancia "total" que mezcle ventas con y sin costo sin avisarlo.
 
-### Ventas (ya hecha: mejoras que quedan)
-- **Incluir** (pendiente): buscar productos por palabras sueltas ("remera negro"); mostrar el precio de lista junto al efectivo; confirmar el total esperado (aviso si el precio cambió); comprobante o resumen para compartir por WhatsApp; reservar o descontar en la web cuando exista el conector; bloquear dos usos simultáneos del mismo saldo a favor.
+### Ventas (hecha: mejoras que quedan)
+- Hecho (11/12/2026): búsqueda por palabras sueltas, precio de lista junto al efectivo, aviso si los precios cambiaron antes de confirmar (se manda el total esperado), bloqueo del saldo a favor ante dos ventas a la vez, resumen para compartir por WhatsApp, listado y anulación.
+- **Pendiente**: reservar o descontar en la web cuando exista el conector; ticket imprimible si lo piden.
 - **Evitar**: cargar la lista completa de variantes y clientas en el navegador cuando el catálogo crezca (paginar o buscar en el servidor).
 
-### Cambios y devoluciones (ya hecha: mejoras que quedan)
-- **Incluir** (pendiente): "recibir ahora" cuando la prenda se entrega en el local; cancelar una devolución pendiente; definir con la clienta si el recargo de lista de un cambio se aplica a todo el artículo nuevo o solo a la diferencia.
+### Cambios y devoluciones (hecha: mejoras que quedan)
+- Hecho (11/12/2026): "recibir ahora" cuando la prenda está en el local, cancelar una devolución pendiente (dueña; descuenta el saldo a favor si no se usó), los cancelados no cuentan en los números.
+- **Pendiente: decidir con la clienta** si el recargo de lista de un cambio se aplica a todo el artículo nuevo (hoy) o solo a la diferencia.
 
 ### Ajustes (pestañas que faltan)
 - **Incluir**: Comisiones (% y fijo por medio, cuotas y fechas), Alertas (stock, margen, resumen diario), Conexión web. Subir logo.

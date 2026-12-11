@@ -68,9 +68,13 @@ export function AppShell({ brand, user, alerts, children }: Props) {
           {items.filter((n) => !n.hidden).map((n) => (
             <div key={n.href}>
               {n.group && <div className="grp">{n.group}</div>}
-              <Link href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
-                <span className="ico" aria-hidden="true">{n.icon}</span>{n.label}
-              </Link>
+              {n.soon ? (
+                <span className="soon-item" aria-disabled="true"><span className="ico" aria-hidden="true">{n.icon}</span>{n.label}<span className="tag">Pronto</span></span>
+              ) : (
+                <Link href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
+                  <span className="ico" aria-hidden="true">{n.icon}</span>{n.label}
+                </Link>
+              )}
             </div>
           ))}
         </nav>

@@ -30,7 +30,7 @@ export function ProductosClient(props: Props) {
         <div className="filters">
           <label className="field" style={{ flex: 2 }}>Buscar<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, SKU o color" autoComplete="off" /></label>
           <label className="field">Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <div className="pills"><button className={`pill${noCost ? " on" : ""}`} onClick={() => setNoCost(!noCost)}>Sin costo</button><button className={`pill${archived ? " on" : ""}`} onClick={() => setArchived(!archived)}>Archivados</button></div>
+          <div className="pills"><button className={`pill${noCost ? " on" : ""}`} aria-pressed={noCost} onClick={() => setNoCost(!noCost)}>Sin costo</button><button className={`pill${archived ? " on" : ""}`} aria-pressed={archived} onClick={() => setArchived(!archived)}>Archivados</button></div>
         </div>
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th /><th>Producto</th><th className="r">Variantes</th><th className="r">Efec. / transf.</th><th className="r">Lista</th><th className="r">Stock</th><th>En la web</th><th /></tr></thead><tbody>
           {shown.map((p) => {

@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { startOfDayAR } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { requireRole, requireUser } from "@/lib/session";
 
@@ -18,12 +19,6 @@ const filterSchema = z.object({
   q: z.string().trim().max(60),
   includeVoided: z.boolean(),
 });
-
-/** Inicio del día (hora de Buenos Aires, UTC−3 todo el año) de hace `back` días. */
-function startOfDayAR(back: number): Date {
-  const ar = new Date(Date.now() - 3 * 3600_000);
-  return new Date(Date.UTC(ar.getUTCFullYear(), ar.getUTCMonth(), ar.getUTCDate() - back, 3, 0, 0));
-}
 
 /** Ventas de los últimos `days` días (1 = hoy), las 150 más recientes. Nunca incluye costos. */
 export async function listSales(input: unknown): Promise<SaleRow[]> {

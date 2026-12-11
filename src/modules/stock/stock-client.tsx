@@ -35,7 +35,7 @@ export function StockClient({ rows, canEdit, canSeeCosts }: { rows: StockRow[]; 
         <div className="filters">
           <label className="field" style={{ flex: 2 }}>Buscar<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, SKU, color o talle" autoComplete="off" /></label>
           <label className="field">Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <div className="pills" role="group" aria-label="Estado">{EST.map(([k, l]) => <button key={k} className={`pill${est === k ? " on" : ""}`} onClick={() => setEst(k)}>{l}</button>)}</div>
+          <div className="pills" role="group" aria-label="Estado">{EST.map(([k, l]) => <button key={k} className={`pill${est === k ? " on" : ""}`} aria-pressed={est === k} onClick={() => setEst(k)}>{l}</button>)}</div>
         </div>
         <div className="tbl-wrap"><table className="tbl"><thead><tr>
           <th>Producto</th><th>Talle</th><th>Color</th><th>SKU</th><th className="r">Stock</th><th className="r">Mín.</th><th>Estado</th>{canSeeCosts && <th className="r">Costo</th>}<th /></tr></thead><tbody>
