@@ -1,5 +1,8 @@
 "use server";
 import { updateTag } from "next/cache";
+import { after } from "next/server";
+import { dispatchPending } from "@/modules/conector/outbox";
+import { publishCatalog } from "@/modules/conector/publish";
 import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
@@ -19,11 +22,14 @@ export async function saveGeneral(input: unknown): Promise<Result> {
   const p = generalSchema.safeParse(input);
   if (!p.success) return fail(firstError(p.error));
   const d = p.data;
+  const before = await db.settings.findUniqueOrThrow({ where: { id: "main" }, select: { listSurchargePercent: true } });
   await db.settings.update({
     where: { id: "main" },
     data: { brandName: d.brandName, primaryColor: d.primaryColor, accentColor: d.accentColor, listSurchargePercent: d.listSurchargePercent, lowMarginPercent: d.lowMarginPercent, sellerMaxDiscount: d.sellerMaxDiscount, sellerCanRefund: d.sellerCanRefund, defaultMinStock: d.defaultMinStock, skuPrefix: d.skuPrefix || null },
   });
   updateTag(SETTINGS_TAG);
+  // El recargo de lista cambió: los precios de lista de la web se recalculan
+  if (Number(before.listSurchargePercent) !== d.listSurchargePercent) after(async () => { try { await publishCatalog(); await dispatchPending(100); } catch (e) { console.error("republicar precios", e); } });
   return { ok: true };
 }
 

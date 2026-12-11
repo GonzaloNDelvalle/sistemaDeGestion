@@ -1,4 +1,5 @@
 "use server";
+import { kickOutbox, queueStockAdjust } from "@/modules/conector/outbox";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole, requireUser } from "@/lib/session";
@@ -22,7 +23,7 @@ export async function adjustStock(input: unknown): Promise<Result> {
   const { variantId, kind, qty, reason, minStock } = p.data;
   const delta = kind === "COUNT" ? qty : kind === "IN" ? Math.abs(qty) : -Math.abs(qty);
 
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const v = await tx.variant.findUnique({ where: { id: variantId }, select: { stock: true } });
     if (!v) return { ok: false as const, error: "La variante no existe" };
     if (minStock !== null) await tx.variant.update({ where: { id: variantId }, data: { minStock } });
@@ -32,8 +33,11 @@ export async function adjustStock(input: unknown): Promise<Result> {
     if (upd.count === 0) return { ok: false as const, error: "El stock no puede quedar negativo" };
     const after = (await tx.variant.findUniqueOrThrow({ where: { id: variantId }, select: { stock: true } })).stock;
     await tx.stockMovement.create({ data: { variantId, delta, type: kind === "SHRINKAGE" ? "SHRINKAGE" : "ADJUSTMENT", stockAfter: after, userId: me.id, note: reason } });
+    await queueStockAdjust(tx, { type: kind === "SHRINKAGE" ? "SHRINKAGE" : kind === "IN" ? "PURCHASE" : "ADJUSTMENT", id: `mov-${variantId}-${Date.now()}` }, [{ variantId, delta }]);
     return { ok: true as const, stock: after };
   });
+  if (result.ok) kickOutbox();
+  return result;
 }
 
 export async function loadHistory(variantId: string) {

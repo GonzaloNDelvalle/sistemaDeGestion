@@ -282,17 +282,18 @@ model SalesChannel {
 /// priceType LIST = esa parte de la venta paga el precio de lista (con recargo).
 /// onlyStore = solo en el local; isStoreCredit = se paga con el saldo a favor de la clienta.
 model PaymentMethod {
-  id            String        @id @default(cuid())
-  name          String        @unique
-  priceType     PriceType     @default(CASH)
-  feePercent    Decimal       @default(0) @db.Decimal(5, 2)
-  onlyStore     Boolean       @default(false)
-  isStoreCredit Boolean       @default(false)
+  id            String          @id @default(cuid())
+  name          String          @unique
+  priceType     PriceType       @default(CASH)
+  feePercent    Decimal         @default(0) @db.Decimal(5, 2)
+  onlyStore     Boolean         @default(false)
+  isStoreCredit Boolean         @default(false)
   /// De uso interno (ej. crédito por cambio): no aparece al armar una venta.
-  isSystem      Boolean       @default(false)
-  sortOrder     Int           @default(0)
-  isActive      Boolean       @default(true)
+  isSystem      Boolean         @default(false)
+  sortOrder     Int             @default(0)
+  isActive      Boolean         @default(true)
   payments      SalePayment[]
+  webMaps       WebPaymentMap[]
 }
 
 model Customer {
@@ -348,6 +349,11 @@ model Sale {
   feesTotal       Decimal       @default(0) @db.Decimal(12, 2)
   status          SaleStatus    @default(CONFIRMED)
   syncStatus      SyncStatus    @default(NOT_REQUIRED)
+  /// Id de la orden en la web (solo ventas del canal Web). Único: una orden = una venta.
+  externalOrderId String?       @unique
+  /// Algo no cerró (SKU o medio de pago desconocido, stock local menor, sobreventa): la dueña lo revisa.
+  needsReview     Boolean       @default(false)
+  reviewNote      String?
   isHistorical    Boolean       @default(false)
   notes           String?
   voidedAt        DateTime?
@@ -366,19 +372,19 @@ model Sale {
 
 model SaleLine {
   returnLines ReturnLine[]
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   saleId      String
-  sale        Sale     @relation(fields: [saleId], references: [id])
+  sale        Sale         @relation(fields: [saleId], references: [id])
   variantId   String
-  variant     Variant  @relation(fields: [variantId], references: [id])
+  variant     Variant      @relation(fields: [variantId], references: [id])
   quantity    Int
   /// Precio efectivo unitario (ya con el descuento del producto).
-  unitPrice   Decimal  @db.Decimal(12, 2)
-  noSurcharge Boolean  @default(false)
+  unitPrice   Decimal      @db.Decimal(12, 2)
+  noSurcharge Boolean      @default(false)
   /// Costo promedio de la variante al vender. Vacío si no había costo cargado.
-  unitCost    Decimal? @db.Decimal(12, 2)
+  unitCost    Decimal?     @db.Decimal(12, 2)
   /// Parte del total cobrado que le toca a esta línea.
-  lineTotal   Decimal  @db.Decimal(12, 2)
+  lineTotal   Decimal      @db.Decimal(12, 2)
 
   @@index([saleId])
   @@index([variantId])
@@ -470,4 +476,89 @@ model ReturnLine {
 
   @@index([returnId])
   @@index([saleLineId])
+}
+
+// ───────── Conector con la web ─────────
+
+enum EventDirection {
+  OUT
+  IN
+}
+
+/// PENDING = por enviar (o reintentar); SENT = la web lo aplicó; PROCESSED = evento entrante aplicado;
+/// FAILED = se agotaron los reintentos; NEEDS_REVIEW = la web lo rechazó o algo no cerró: lo mira la dueña.
+enum EventStatus {
+  PENDING
+  SENT
+  PROCESSED
+  FAILED
+  NEEDS_REVIEW
+  RESOLVED
+}
+
+enum LinkEntity {
+  PRODUCT
+  VARIANT
+}
+
+/// Una sola fila: a qué web está conectado este sistema. La clave compartida va en CONNECTOR_SECRET, nunca en la base.
+model Connection {
+  id          String    @id @default("main")
+  /// "OL" o "NONE" (cliente sin web).
+  type        String    @default("NONE")
+  baseUrl     String?
+  isEnabled   Boolean   @default(false)
+  /// "UNKNOWN" | "OK" | "ERROR"
+  status      String    @default("UNKNOWN")
+  lastCheckAt DateTime?
+  lastError   String?
+  updatedAt   DateTime  @updatedAt
+}
+
+/// Qué producto o variante del sistema es cuál en la web.
+model ExternalLink {
+  id         String     @id @default(cuid())
+  entityType LinkEntity
+  localId    String
+  externalId String
+  createdAt  DateTime   @default(now())
+
+  @@unique([entityType, localId])
+}
+
+/// Cómo se llama en la web cada forma de pago ("MERCADOPAGO:credit_card") y a qué medio del sistema equivale.
+model WebPaymentMap {
+  externalKey String        @id
+  methodId    String
+  method      PaymentMethod @relation(fields: [methodId], references: [id])
+}
+
+/// Cola de envíos a la web (OUT) y registro de lo que la web manda (IN). Se escribe en la misma transacción que el cambio.
+model IntegrationEvent {
+  id            String         @id @default(cuid())
+  direction     EventDirection
+  type          String
+  eventId       String         @unique
+  payload       Json
+  status        EventStatus    @default(PENDING)
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime       @default(now())
+  lastError     String?
+  httpStatus    Int?
+  response      Json?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([direction, status, nextAttemptAt])
+  @@index([createdAt])
+}
+
+/// Control diario: stock del sistema contra el de la web, órdenes sin venta, eventos fallidos. No corrige nada solo.
+model ReconciliationRun {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  /// "OK" | "DIFFERENCES" | "ERROR"
+  status    String
+  diffCount Int      @default(0)
+  detail    Json
 }

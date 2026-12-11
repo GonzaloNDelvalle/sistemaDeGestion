@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { parseNum } from "@/lib/number";
 import type { getAjustesData } from "./queries";
 import * as A from "./actions";
+import { Conexion } from "@/modules/conector/conexion-client";
 
 type Data = Awaited<ReturnType<typeof getAjustesData>>;
-const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["usuarios", "Usuarios"]] as const;
+const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["usuarios", "Usuarios"], ["web", "Conexión web"]] as const;
 const ROLE = { OWNER: "Dueña", SELLER: "Vendedora" } as const;
 
 export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
@@ -34,6 +35,7 @@ export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
       <section className="glass panel" aria-busy={pending}>
         {tab === "general" && <General data={data.general} run={run} pending={pending} />}
         {tab === "catalogo" && <Catalogo data={data} run={run} pending={pending} />}
+        {tab === "web" && <Conexion data={data.conexion} />}
         {tab === "usuarios" && <Usuarios data={data} meId={meId} run={run} pending={pending} />}
         <p className={msg?.ok ? "okmsg" : "err"} role="status" style={{ marginTop: 12, minHeight: 20 }}>{msg?.text}</p>
       </section>

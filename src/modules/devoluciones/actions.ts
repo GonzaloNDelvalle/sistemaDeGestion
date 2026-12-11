@@ -1,4 +1,5 @@
 "use server";
+import { kickOutbox, queueStockAdjust, takeOnWeb, WebConflict } from "@/modules/conector/outbox";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole, requireUser } from "@/lib/session";
@@ -9,6 +10,7 @@ class RetError extends Error {}
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 /** Recibe las prendas de una devolución: en buen estado vuelven al stock; dañadas quedan como merma y no vuelven. */
 async function applyReceipt(tx: Tx, ret: { id: string; number: string; lines: { id: string; variantId: string; quantity: number }[] }, conditionOf: (lineId: string) => "OK" | "DAMAGED" | undefined, userId: string) {
+  const back: { variantId: string; delta: number }[] = [];
   for (const l of ret.lines) {
     const c = conditionOf(l.id);
     if (!c) throw new RetError("Falta revisar una prenda.");
@@ -16,11 +18,14 @@ async function applyReceipt(tx: Tx, ret: { id: string; number: string; lines: { 
     if (c === "OK") {
       const v = await tx.variant.update({ where: { id: l.variantId }, data: { stock: { increment: l.quantity } }, select: { stock: true } });
       await tx.stockMovement.create({ data: { variantId: l.variantId, delta: l.quantity, type: "RETURN", stockAfter: v.stock, refType: "Return", refId: ret.id, userId, note: ret.number } });
+      back.push({ variantId: l.variantId, delta: l.quantity });
     } else {
       const v = await tx.variant.findUniqueOrThrow({ where: { id: l.variantId }, select: { stock: true } });
       await tx.stockMovement.create({ data: { variantId: l.variantId, delta: 0, type: "SHRINKAGE", stockAfter: v.stock, refType: "Return", refId: ret.id, userId, note: `${ret.number} (dañada, no vuelve al stock)` } });
     }
   }
+  // La prenda volvió al stock: la web también la suma
+  await queueStockAdjust(tx, { type: "RETURN", id: ret.id, number: ret.number }, back);
 }
 
 /* ===== Buscar la venta original ===== */
@@ -152,6 +157,8 @@ export async function registerReturn(input: unknown): Promise<RegisterResult> {
           const after = (await tx.variant.findUniqueOrThrow({ where: { id: l.v.id }, select: { stock: true } })).stock;
           await tx.stockMovement.create({ data: { variantId: l.v.id, delta: -l.qty, type: "SALE", stockAfter: after, unitCost: l.v.avgCost, refType: "Sale", refId: ns.id, userId: me.id, note: `${exchangeNumber} (cambio)` } });
         }
+        const sync = await takeOnWeb(tx, { type: "LOCAL_SALE", id: ns.id, number: exchangeNumber }, nl.map((l) => ({ variantId: l.v.id, qty: l.qty })), `take:ex-${d.requestId}`);
+        if (sync !== "NOT_REQUIRED") await tx.sale.update({ where: { id: ns.id }, data: { syncStatus: sync } });
       } else leftover = R;
 
       // Dinero a favor de la clienta: reintegro o saldo
@@ -182,9 +189,10 @@ export async function registerReturn(input: unknown): Promise<RegisterResult> {
       if (creditAmount > 0) await tx.customerCredit.create({ data: { customerId: customerId!, amount: creditAmount, type: "RETURN", refType: "Return", refId: ret.id, userId: me.id, note: number } });
       return { number, exchangeSale: exchangeNumber };
     }, { timeout: 20000 });
+    kickOutbox();
     return { ok: true, ...res };
   } catch (e) {
-    if (e instanceof RetError) return { ok: false, error: e.message };
+    if (e instanceof RetError || e instanceof WebConflict) return { ok: false, error: e.message };
     console.error("registerReturn", e);
     return { ok: false, error: "No se pudo registrar. Probá de nuevo." };
   }
@@ -206,6 +214,7 @@ export async function receiveReturn(input: unknown): Promise<{ ok: true } | { ok
       const ret = await tx.return.findUniqueOrThrow({ where: { id: p.data.returnId }, include: { lines: true } });
       await applyReceipt(tx, ret, (id) => p.data.conditions.find((x) => x.lineId === id)?.condition, me.id);
     }, { timeout: 20000 });
+    kickOutbox();
     return { ok: true };
   } catch (e) {
     if (e instanceof RetError) return { ok: false, error: e.message };

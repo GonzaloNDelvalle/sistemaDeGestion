@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { parseNum } from "@/lib/number";
 import { requireRole } from "@/lib/session";
+import { kickOutbox } from "@/modules/conector/outbox";
+import { queueProductUpsert } from "@/modules/conector/publish";
 import { buildSku } from "./sku";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -72,6 +74,7 @@ export async function saveProduct(input: unknown): Promise<Result> {
         if (v.stock > 0) await tx.stockMovement.create({ data: { variantId: id, delta: v.stock, type: "INITIAL", stockAfter: v.stock, userId: me.id, note: "Alta del producto" } });
       }
     }
+    await queueProductUpsert(tx, productId);
     return { ok: true as const };
-  });
+  }).then((r) => { if (r.ok) kickOutbox(); return r; });
 }

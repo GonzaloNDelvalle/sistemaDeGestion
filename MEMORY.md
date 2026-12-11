@@ -1,7 +1,7 @@
 # Memoria del proyecto
 
 Resumen corto para retomar sin releer todo. Actualizar al terminar cada sesión de trabajo.
-Última actualización: 11/12/2026.
+Última actualización: 12/12/2026.
 
 ## Qué es
 Sistema de gestión propio (stock, ventas, costos, ganancias, calculadora de precios) que funciona solo o conectado a una web. Una instalación por cliente, mismo código, todo configurable (nada de OL fijo en el código).
@@ -30,7 +30,7 @@ Idea a futuro: vender el sistema y webs a otros clientes.
 - Comisiones configurables por la dueña.
 
 ## Estado
-**Etapa actual: 3. Stock y ventas** (Etapa 2 casi cerrada; faltan exportar a Excel, subir logo y pestañas de Ajustes). La etapa 0 solo deja pendiente el cron-job.org (se crea cuando haya URL de la app).
+**Etapa actual: 4. Conector con la web (lado del sistema hecho; falta el lado de la web OL)**. Etapa 3 cerrada (Etapa 2 casi cerrada; faltan exportar a Excel, subir logo y pestañas de Ajustes). La etapa 0 solo deja pendiente el cron-job.org (se crea cuando haya URL de la app).
 
 Etapa 1 (Diseño) **terminada** el 9/12/2026, pendiente de que la clienta la revise: dos prototipos HTML en `prototipo/` con datos inventados (commit `ecd370e`). Para verlos: `preview_start` "prototipo" y abrir `http://127.0.0.1:4173/escritorio.html` o `movil.html` (con `localhost` falla, usar 127.0.0.1).
 - **Escritorio** (12 pantallas): Inicio bento, Venta, Stock, Productos, Clientas, Cambios y devoluciones, Compras, Gastos, Calculadora, Ganancias, Importar y exportar, Ajustes. Glassmorphism, marca configurable, hamburguesa, campanita de alertas, aparición al scrollear. Un archivo `ed-*.js` por pantalla; datos en `datos.js`.
@@ -84,6 +84,10 @@ Hecho el 10/12/2026 (sin commitear): pantalla **Venta** (`/venta`, dueña y vend
 **Paginación y pendientes cerrados el 11/12/2026**: Stock, Productos y Clientas se buscan y paginan en el servidor (filtros en la URL: `src/components/url-filters.tsx`, `src/lib/paging.ts`; 50/30/40 por página); Venta y Cambios buscan productos y clientas con acciones del servidor (`searchVariants`, `searchCustomers`, hook `use-variant-search.ts`): el catálogo ya no viaja entero al navegador. Búsqueda sin acentos con la extensión `unaccent` de Postgres (migración `unaccent`; `src/lib/search.ts`). Clientas: descargar los datos de una clienta, borrar sus datos personales (queda "Clienta eliminada", no se puede con saldo o devolución pendiente) y unir fichas repetidas (solo dueña). Importador limpia el SKU (`cleanSku`, sin "&"); el SKU `OI-BIK-B&W…` ya se corrigió en la base. Decisión: Vercel Hobby y Neon gratis se quedan así.
 **Todavía pendiente**: definir con la clienta el recargo de lista en los cambios (hoy se aplica a toda la prenda nueva; alternativa: solo a la diferencia); Sentry antes de la puesta en marcha; mostrar el aviso "Pronto" en lo no construido hasta que existan. Siguiente: **Etapa 4 (conector con la web)**.
 **Lo que corresponde a pantallas no construidas quedó anotado en `docs/plan.md` sección 11** (qué incluir y qué evitar en Inicio, Clientas, Compras, Gastos, Calculadora, Ganancias, Ajustes, móvil, conector y puesta en marcha).
+
+## Etapa 4 (Conector): lado del sistema hecho el 12/12/2026 (sin push)
+Código en `src/modules/conector/` (firma HMAC, cliente, outbox con orden estricto y reintentos, publicación de productos, eventos entrantes, control diario), rutas `/api/connector/v1/events` y `/api/cron/{outbox,daily}`, pestaña Ajustes > Conexión web (estado, probar, subir catálogo, equivalencia de formas de pago, cola para revisar). Migración `conector`. Venta local/Instagram descuenta en la web dentro de la venta (409 = no se vende; web caída = PENDING y cola); ajustes, anulación, devoluciones recibidas y productos también se encolan. Variables nuevas: `CONNECTOR_SECRET` (≥32) y `CRON_SECRET` (≥16), ya en `.env` local; **faltan en Vercel**. Probado con la web simulada (`pnpm connector:mock`); la base quedó limpia (191 productos, 235 variantes, sin conexión).
+**Pendiente**: lado de la web OL (rama propia en `olecommerce`, ver `docs/plan.md` sección 11), cron-job.org apuntando a `/api/cron/outbox`, definir recargo de lista en cambios con la clienta, Sentry. Los commits locales `b9aaa26`, `129700b`, `b4b3087` y el de la Etapa 4 **no están subidos a GitHub** (esperar OK).
 
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).

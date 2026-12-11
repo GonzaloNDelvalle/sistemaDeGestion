@@ -5,6 +5,7 @@ import { ars } from "@/lib/money";
 import { findDuplicate } from "@/modules/clientas/dedupe";
 import { requireUser } from "@/lib/session";
 import { findCustomers, findSaleVariants } from "./queries";
+import { kickOutbox, takeOnWeb, WebConflict } from "@/modules/conector/outbox";
 import { calcSale, effectiveCash, type PricedMethod } from "./pricing";
 
 export type SaleResult = { ok: true; id: string; number: string; total: number } | { ok: false; error: string };
@@ -35,7 +36,7 @@ export async function confirmSale(input: unknown): Promise<SaleResult> {
   try {
     const res = await db.$transaction(async (tx) => {
       const dup = await tx.sale.findUnique({ where: { requestId: d.requestId }, select: { id: true, number: true, total: true } });
-      if (dup) return { id: dup.id, number: dup.number, total: Number(dup.total) };
+      if (dup) return { id: dup.id, number: dup.number, total: Number(dup.total), pending: false };
 
       const [settings, channel, methodRows] = await Promise.all([
         tx.settings.findUniqueOrThrow({ where: { id: "main" } }),
@@ -105,11 +106,16 @@ export async function confirmSale(input: unknown): Promise<SaleResult> {
       }
       if (creditUsed > 0) await tx.customerCredit.create({ data: { customerId: d.customerId!, amount: -creditUsed, type: "SALE_PAYMENT", refType: "Sale", refId: sale.id, userId: me.id, note: number } });
 
-      return { id: sale.id, number, total: calc.total };
+      // Web: se toma la unidad allá antes de confirmar. Si ya se vendió online, se lanza WebConflict y todo se deshace.
+      const sync = await takeOnWeb(tx, { type: channel.kind === "STORE" ? "LOCAL_SALE" : "DIRECT_SALE", id: sale.id, number }, lines.map((l) => ({ variantId: l.v.id, qty: l.qty })), `take:${d.requestId}`);
+      if (sync !== "NOT_REQUIRED") await tx.sale.update({ where: { id: sale.id }, data: { syncStatus: sync } });
+
+      return { id: sale.id, number, total: calc.total, pending: sync === "PENDING" };
     }, { timeout: 20000 });
-    return { ok: true, ...res };
+    if (res.pending) kickOutbox();
+    return { ok: true, id: res.id, number: res.number, total: res.total };
   } catch (e) {
-    if (e instanceof SaleError) return { ok: false, error: e.message };
+    if (e instanceof SaleError || e instanceof WebConflict) return { ok: false, error: e.message };
     console.error("confirmSale", e);
     return { ok: false, error: "No se pudo registrar la venta. Probá de nuevo." };
   }

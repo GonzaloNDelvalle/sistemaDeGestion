@@ -1,4 +1,5 @@
 "use server";
+import { kickOutbox, queueStockAdjust } from "@/modules/conector/outbox";
 import { z } from "zod";
 import { startOfDayAR } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -81,12 +82,14 @@ export async function voidSale(input: unknown): Promise<{ ok: true; number: stri
         const v = await tx.variant.update({ where: { id: l.variantId }, data: { stock: { increment: l.quantity } }, select: { stock: true } });
         await tx.stockMovement.create({ data: { variantId: l.variantId, delta: l.quantity, type: "SALE_VOID", stockAfter: v.stock, unitCost: l.unitCost, refType: "Sale", refId: sale.id, userId: me.id, note: `${sale.number} anulada: ${p.data.reason}` } });
       }
+      await queueStockAdjust(tx, { type: "SALE_VOID", id: sale.id, number: sale.number }, sale.lines.map((l) => ({ variantId: l.variantId, delta: l.quantity })));
       const creditBack = sale.payments.filter((x) => x.method.isStoreCredit).reduce((a, x) => a + Number(x.amount), 0);
       if (creditBack > 0 && sale.customerId) {
         await tx.customerCredit.create({ data: { customerId: sale.customerId, amount: creditBack, type: "SALE_VOID", refType: "Sale", refId: sale.id, userId: me.id, note: `${sale.number} anulada` } });
       }
       return sale.number;
     }, { timeout: 20000 });
+    kickOutbox();
     return { ok: true, number };
   } catch (e) {
     if (e instanceof VoidError) return { ok: false, error: e.message };

@@ -187,8 +187,12 @@ Salieron de revisar lo construido desde tres miradas (desarrollo, diseño, usuar
 - **Evitar**: reducir la versión de escritorio; el móvil es una app aparte con menos pantallas.
 
 ### Conector con la web (etapa 4)
-- **Incluir**: outbox (`IntegrationEvent`) escrito en la misma transacción que la venta, el ajuste, la devolución o la anulación (hoy `confirmSale`, `voidSale`, `registerReturn` y `receiveReturn` no avisan a la web; ahí se engancha); la anulación de una venta devuelve stock también en la web.
-- **Evitar**: publicar productos reales en la web antes de que el conector funcione: hoy una venta en el local no descuenta stock en la web y habría sobreventa.
+**Lado del sistema hecho el 11/12/2026** (código en `src/modules/conector/`, pantalla en Ajustes > Conexión web, rutas `/api/connector/v1/events`, `/api/cron/outbox` y `/api/cron/daily`). Probado de punta a punta contra una web simulada (`pnpm connector:mock`, `scripts/mock-web.ts`, cumple el contrato): subida de catálogo y stock inicial, venta local con 200 / 409 / web caída (queda en cola y se reenvía en orden), anulación, `order.paid` (con duplicados, SKU desconocidos y medio de pago sin equivalencia), `order.refunded`, `order.paid_without_stock`, firma mala u hora vieja, control diario y crons con `CRON_SECRET`.
+- **Falta**: el lado de la web (`olecommerce`): endpoints `/api/connector/v1/*` con HMAC e idempotencia, outbox y tabla de eventos procesados, emisión de `order.paid` / `order.refunded` / `order.paid_without_stock`, bloquear la edición manual de stock y precio con `CONNECTOR_ENABLED`, y precio de transferencia por variante. Va en una rama propia de ese repo (`git worktree`). La web simulada sirve de guía de lo que debe responder.
+- **Falta**: crear el cron externo (cron-job.org) que llame cada 1 a 5 minutos a `/api/cron/outbox` con `Authorization: Bearer <CRON_SECRET>`; cargar `CONNECTOR_SECRET` y `CRON_SECRET` en Vercel (y la misma clave en la web).
+- **Incluir** (ya hecho): outbox escrito en la misma transacción que la venta, el ajuste, la devolución o la anulación; la anulación devuelve stock también en la web.
+- **Evitar**: publicar productos reales en la web antes de que el conector funcione de ambos lados: sin él una venta en el local no descuenta stock en la web y habría sobreventa.
+- **Detalle de diseño**: el proxy (`src/proxy.ts`) deja pasar `/api/connector` y `/api/cron` (se autentican con firma / clave). Con Cache Components no se puede usar `export const dynamic` en las rutas.
 
 ### Puesta en marcha (etapa 8)
 - **Incluir**: decidir el alojamiento (el plan Hobby de Vercel es de uso no comercial: revisar sus términos), un plan de Neon con restauración de más días o respaldo propio automático, Sentry, y el acuerdo escrito sobre código y datos.

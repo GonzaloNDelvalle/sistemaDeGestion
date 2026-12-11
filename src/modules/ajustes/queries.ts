@@ -1,13 +1,15 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { getConexionData } from "@/modules/conector/queries";
 
 export async function getAjustesData() {
-  const [s, categories, sizes, colors, users] = await Promise.all([
+  const [s, categories, sizes, colors, users, conexion] = await Promise.all([
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
     db.category.findMany({ where: { parentId: null }, orderBy: { name: "asc" }, include: { _count: { select: { products: true } } } }),
     db.size.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { variants: true } } } }),
     db.color.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { variants: true } } } }),
     db.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, email: true, role: true, isActive: true } }),
+    getConexionData(),
   ]);
   return {
     general: {
@@ -20,5 +22,6 @@ export async function getAjustesData() {
     sizes: sizes.map((x) => ({ id: x.id, name: x.name, used: x._count.variants > 0 })),
     colors: colors.map((x) => ({ id: x.id, name: x.name, hex: x.hexCode, used: x._count.variants > 0 })),
     users,
+    conexion,
   };
 }
