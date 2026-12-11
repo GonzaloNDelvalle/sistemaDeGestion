@@ -128,7 +128,7 @@ Uso: alta y edición de productos desde el sistema. `externalKey` es el id del p
   ]
 }
 ```
-Precios: el sistema manda los dos ya calculados y redondeados. `listPrice` es el de tarjeta, cuotas y Mercado Pago; `cashPrice` el de transferencia y efectivo. OL toma el `listPrice` más común como `basePrice` del producto, guarda el resto como `priceOverride` de la variante, y guarda `cashPrice` por variante (ajuste en OL, ver sección 7).
+Precios: el sistema manda los dos ya calculados y redondeados, **sin** el descuento del producto: el `discountPercentage` viaja aparte y la web lo aplica a ambos precios (así no se descuenta dos veces). `listPrice` es el de tarjeta, cuotas y Mercado Pago; `cashPrice` el de transferencia y efectivo. OL toma el `listPrice` más común como `basePrice` del producto, guarda el resto como `priceOverride` de la variante, y guarda `cashPrice` por variante (ajuste en OL, ver sección 7).
 
 Solo se envían productos con `syncToWeb = true`.
 

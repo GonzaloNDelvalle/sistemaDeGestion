@@ -13,7 +13,7 @@ type SettingsRow = { listSurchargePercent: unknown; priceRounding: number };
 type ProductFull = Prisma.ProductGetPayload<{ include: { category: { include: { parent: true } }; variants: { include: { size: true; color: true } } } }>;
 const FULL = { category: { include: { parent: true } }, variants: { include: { size: true, color: true }, orderBy: { createdAt: "asc" as const } } };
 
-/** Cuerpo de `PUT /products/{externalKey}` (contrato, sección 5). Los dos precios ya van calculados y redondeados. */
+/** Cuerpo de `PUT /products/{externalKey}` (contrato, sección 5). Los dos precios van calculados y redondeados, sin el descuento del producto (viaja aparte en `discountPercentage`). */
 export function bodyFrom(p: ProductFull, s: SettingsRow) {
   const sur = Number(s.listSurchargePercent);
   return {
@@ -22,7 +22,8 @@ export function bodyFrom(p: ProductFull, s: SettingsRow) {
     discountPercentage: Number(p.discountPercentage),
     isActive: p.status === "ACTIVE" && p.syncToWeb,
     variants: p.variants.map((v) => {
-      const cash = effectiveCash(Number(p.cashPrice), v.cashPriceOverride ? Number(v.cashPriceOverride) : null, Number(p.discountPercentage));
+      // Precios SIN el descuento del producto: la web lo aplica ella con `discountPercentage` (si fueran con descuento se descontaría dos veces)
+      const cash = effectiveCash(Number(p.cashPrice), v.cashPriceOverride ? Number(v.cashPriceOverride) : null, 0);
       return {
         sku: v.sku,
         attribute1: v.size.name,
