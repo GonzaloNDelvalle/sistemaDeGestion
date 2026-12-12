@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function Gate({ children }: { children: React.ReactNode }) {
-  const [user, brand, alerts] = await Promise.all([requireUser(), getBrand(), getAlerts()]);
-  // Hoy: stock agotado o bajo y devoluciones por recibir. Las de ventas web y margen llegan con sus etapas.
+  const [user, brand] = await Promise.all([requireUser(), getBrand()]);
+  const alerts = await getAlerts(user.role);
   return <AppShell brand={brand} user={user} alerts={alerts}>{children}</AppShell>;
 }

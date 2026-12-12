@@ -12,22 +12,44 @@ async function stockState() {
   return { out: rows.filter((r) => r.stock <= 0), low: rows.filter((r) => r.stock > 0 && r.stock <= r.min) };
 }
 
-/** Avisos de la campanita: stock agotado o bajo y devoluciones por recibir. */
-export async function getAlerts(): Promise<{ title: string; sub: string }[]> {
-  const [{ out, low }, pending, webReview, webSales, waiting] = await Promise.all([
+export type Alert = { title: string; sub: string; href?: string; tone?: "bad" | "warn" };
+
+const n = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`;
+
+/** Avisos de la campanita. Se calculan con el estado de hoy: desaparecen solos cuando se resuelve lo que avisan. Costos y márgenes solo para la dueña. */
+export async function getAlerts(role: Role): Promise<Alert[]> {
+  const owner = role === "OWNER";
+  const [{ out, low }, pending, webReview, webSales, waiting, lastRun, noCost, lowMargin] = await Promise.all([
     stockState(), db.return.count({ where: { status: "PENDING_RECEIPT" } }),
-    db.integrationEvent.count({ where: { status: { in: ["NEEDS_REVIEW", "FAILED"] } } }),
-    db.sale.count({ where: { needsReview: true } }),
-        db.integrationEvent.count({ where: { direction: "OUT", status: "PENDING", attempts: { gt: 0 } } }),
+    owner ? db.integrationEvent.count({ where: { status: { in: ["NEEDS_REVIEW", "FAILED"] } } }) : Promise.resolve(0),
+    owner ? db.sale.count({ where: { needsReview: true } }) : Promise.resolve(0),
+    owner ? db.integrationEvent.count({ where: { direction: "OUT", status: "PENDING", attempts: { gt: 0 } } }) : Promise.resolve(0),
+    owner ? db.reconciliationRun.findFirst({ orderBy: { createdAt: "desc" }, select: { status: true, diffCount: true } }) : Promise.resolve(null),
+    owner ? db.variant.count({ where: { isActive: true, product: { status: "ACTIVE" }, stock: { gt: 0 }, avgCost: null } }) : Promise.resolve(0),
+    owner ? marginAlerts() : Promise.resolve(0),
   ]);
-  const list: { title: string; sub: string }[] = [];
-  if (out.length) list.push({ title: `${out.length} ${out.length === 1 ? "prenda agotada" : "prendas agotadas"}`, sub: "Mirá Stock → Agotado" });
-  if (low.length) list.push({ title: `${low.length} con stock bajo`, sub: "Mirá Stock → Stock bajo" });
-  if (pending) list.push({ title: `${pending} ${pending === 1 ? "devolución para recibir" : "devoluciones para recibir"}`, sub: "Cambios y devoluciones" });
-  if (webReview) list.push({ title: `${webReview} ${webReview === 1 ? "aviso con la web para revisar" : "avisos con la web para revisar"}`, sub: "Ajustes → Conexión web" });
-  if (webSales) list.push({ title: `${webSales} ${webSales === 1 ? "venta web para revisar" : "ventas web para revisar"}`, sub: "Ajustes → Conexión web" });
-  if (waiting) list.push({ title: `${waiting} ${waiting === 1 ? "envío a la web esperando" : "envíos a la web esperando"}`, sub: "Se reintenta solo: la web no respondió" });
+  const list: Alert[] = [];
+  if (out.length) list.push({ title: n(out.length, "prenda agotada", "prendas agotadas"), sub: "Mirá Stock → Agotado", href: "/stock?est=out", tone: "bad" });
+  if (low.length) list.push({ title: `${low.length} con stock bajo`, sub: "Mirá Stock → Stock bajo", href: "/stock?est=low", tone: "warn" });
+  if (pending) list.push({ title: n(pending, "devolución para recibir", "devoluciones para recibir"), sub: "Cambios y devoluciones", href: "/cambios" });
+  if (webReview) list.push({ title: n(webReview, "aviso con la web para revisar", "avisos con la web para revisar"), sub: "Ajustes → Conexión web", href: "/ajustes", tone: "warn" });
+  if (webSales) list.push({ title: n(webSales, "venta web para revisar", "ventas web para revisar"), sub: "Algo no cerró (producto o medio de pago)", href: "/ventas", tone: "warn" });
+  if (waiting) list.push({ title: n(waiting, "envío a la web esperando", "envíos a la web esperando"), sub: "Se reintenta solo: la web no respondió", href: "/ajustes" });
+  if (lastRun && lastRun.status !== "OK") list.push({ title: lastRun.status === "ERROR" ? "El control diario con la web falló" : n(lastRun.diffCount, "diferencia con la web", "diferencias con la web"), sub: "Último control diario · Ajustes → Conexión web", href: "/ajustes", tone: "bad" });
+  if (lowMargin) list.push({ title: n(lowMargin, "variante con margen bajo", "variantes con margen bajo"), sub: "Revisá los precios en la Calculadora", href: "/calculadora", tone: "warn" });
+  if (noCost) list.push({ title: n(noCost, "variante con stock y sin costo", "variantes con stock y sin costo"), sub: "Sin costo no se calcula la ganancia · Compras y costos", href: "/compras?vista=costos&sin=1" });
   return list;
+}
+
+/** Variantes con costo cargado cuyo margen (sobre el precio efectivo, sin comisiones) está por debajo del aviso de Ajustes. */
+async function marginAlerts(): Promise<number> {
+  const rows = await db.$queryRaw<{ c: bigint }[]>`
+    SELECT COUNT(*) AS c FROM "Variant" v
+    JOIN "Product" p ON p."id" = v."productId" JOIN "Settings" s ON s."id" = 'main'
+    WHERE v."isActive" AND p."status" = 'ACTIVE' AND v."stock" > 0 AND v."avgCost" IS NOT NULL
+      AND COALESCE(v."cashPriceOverride", p."cashPrice") * (1 - p."discountPercentage" / 100) > 0
+      AND 1 - v."avgCost" / (COALESCE(v."cashPriceOverride", p."cashPrice") * (1 - p."discountPercentage" / 100)) < s."lowMarginPercent" / 100`;
+  return Number(rows[0]?.c ?? 0);
 }
 
 export async function getHome(role: Role) {

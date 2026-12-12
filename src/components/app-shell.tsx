@@ -9,7 +9,7 @@ import { LogoutButton } from "@/components/logout-button";
 type Props = {
   brand: { name: string; primary: string; accent: string; logoUrl: string | null };
   user: { name: string; role: "OWNER" | "SELLER" };
-  alerts: { title: string; sub: string }[];
+  alerts: { title: string; sub: string; href?: string; tone?: "bad" | "warn" }[];
   children: React.ReactNode;
 };
 
@@ -32,6 +32,9 @@ export function AppShell({ brand, user, alerts, children }: Props) {
   }, []);
   useEffect(() => { if (menu) drawerRef.current?.querySelector("a")?.focus(); }, [menu]);
 
+  // Barra inferior del celular: lo que se usa con el pulgar. La vendedora solo ve lo suyo; el resto está en "Más".
+  const TABS = ["/", "/venta", "/stock", "/calculadora", "/ganancias"];
+  const tabs = TABS.map((h) => items.find((n) => n.href === h)).filter((n): n is NonNullable<typeof n> => !!n && !n.soon);
   const initials = user.name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
   const vars = { "--brand": brand.primary, "--brand-2": brand.accent } as CSSProperties;
 
@@ -52,7 +55,10 @@ export function AppShell({ brand, user, alerts, children }: Props) {
             <div className="alertpanel glass strong" id="alertPanel" role="dialog" aria-label="Alertas" hidden={!bell}>
               <div className="eyebrow" style={{ marginBottom: 6 }}>Alertas</div>
               {alerts.length === 0 ? <p className="muted" style={{ margin: 0 }}>Sin alertas por ahora.</p> : (
-                <ul className="rows">{alerts.map((a) => <li key={a.title}><span>{a.title}<span className="sub">{a.sub}</span></span></li>)}</ul>
+                <ul className="rows">{alerts.map((a) => {
+                  const body = <><i className={`dot ${a.tone ?? ""}`} aria-hidden="true" /><span>{a.title}<span className="sub">{a.sub}</span></span></>;
+                  return <li key={a.title}>{a.href ? <Link href={a.href} className="alert-link" onClick={() => setBell(false)}>{body}</Link> : body}</li>;
+                })}</ul>
               )}
             </div>
           </div>
@@ -60,6 +66,15 @@ export function AppShell({ brand, user, alerts, children }: Props) {
         </header>
         <main>{children}</main>
       </div>
+
+      <nav className="tabbar glass strong" aria-label="Atajos">
+        {tabs.map((n) => (
+          <Link key={n.href} href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
+            <span className="ico" aria-hidden="true">{n.icon}</span><span>{n.label.split(" ")[0]}</span>
+          </Link>
+        ))}
+        <button type="button" onClick={() => setMenu(true)} aria-label="Más opciones"><span className="ico" aria-hidden="true">☰</span><span>Más</span></button>
+      </nav>
 
       <div className={`scrim${menu ? " on" : ""}`} onClick={() => setMenu(false)} />
       <aside id="drawer" ref={drawerRef} className={`glass strong${menu ? " on" : ""}`} aria-label="Menú principal" inert={!menu}>

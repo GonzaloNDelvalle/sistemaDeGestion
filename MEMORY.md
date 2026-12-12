@@ -97,6 +97,10 @@ Migración `compras_gastos` aplicada en Neon (Purchase, PurchaseLine, ExpenseCat
 Decisiones: devoluciones restan en el mes de la devolución (no el de la venta); comisión única por medio (sin reglas por cuotas/fechas, `FeeRule` queda para después); gastos fijos se cargan cada mes (sin recurrencia automática).
 **Pendiente**: Etapa 7 (alertas, push, email diario, celular/PWA), pestaña Alertas en Ajustes, FeeRule por cuotas, exportar a Excel desde las pantallas nuevas, subir logo desde Ajustes, Sentry sin DSN cargado (crear proyecto y cargar `NEXT_PUBLIC_SENTRY_DSN`/`SENTRY_DSN` en Vercel), definir recargo de lista en cambios con la clienta.
 
+## Etapa 7 (parcial): alertas del panel y celular, hecho el 13/12/2026 (sin push al momento de escribir)
+Campanita con más avisos y enlaces (`getAlerts(role)` en `src/modules/inicio/queries.ts`): agotado/bajo, devoluciones, ventas y avisos web para revisar, envíos esperando, control diario con diferencias, margen bajo y variantes con stock sin costo (estas últimas solo dueña). Se calculan con el estado actual (sin tabla ni "leída": desaparecen al resolverse). Celular: app instalable (`manifest.ts`, íconos generados en `/icons/[size]`, `public/sw.js` sin caché a propósito por los datos de clientas) y barra inferior de atajos en pantallas angostas (Inicio, Venta, Stock, Calculadora, Ganancias + Más; la vendedora ve solo lo suyo). El proxy deja pasar manifest, sw.js e íconos. No se vio en un celular real.
+**Falta de la Etapa 7**: push (claves VAPID en Vercel, suscripción por usuario), email diario y de diferencias con Resend (cuenta y remitente verificado), pestaña Alertas en Ajustes, vistas móviles a medida (hoy es la misma web adaptada), preguntar a la clienta el tipo de celular.
+
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).
 - No modificar `olecommerce` desde este proyecto.

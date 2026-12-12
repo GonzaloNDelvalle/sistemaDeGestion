@@ -251,3 +251,38 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 @media (max-width: 640px) { .ajx-row { grid-template-columns: 1fr; } .ajx-ctl { justify-content: flex-start; } }
 .ajx input, .ajx-suffix { box-sizing: border-box; min-width: 0; max-width: 100%; }
 .ajx-ctl { min-width: 0; }
+
+/* Campanita: avisos con punto de color y enlace */
+.alert-link { display: flex; gap: 10px; align-items: flex-start; color: inherit; text-decoration: none; border-radius: 10px; margin: -4px -6px; padding: 4px 6px; }
+.alert-link:hover { background: rgba(142,90,53,.1); }
+.alertpanel .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--brand-2); }
+.alertpanel .dot.bad { background: var(--bad); } .alertpanel .dot.warn { background: var(--warn); }
+.alertpanel li { display: flex; gap: 10px; align-items: flex-start; }
+.alertpanel li > .alert-link { flex: 1; }
+
+/* Celular: barra de atajos abajo, pantallas a una columna, botones táctiles */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  .wrap { padding: 10px 12px calc(96px + env(safe-area-inset-bottom)); }
+  .bar { top: 8px; margin-bottom: 14px; padding: 8px 10px; gap: 10px; }
+  .ttl span { font-size: 13px; }
+  .top h1 { font-size: 24px; }
+  .panel { padding: 14px; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .field-row > * { min-width: 100%; }
+  .filters .field { min-width: 100%; }
+  .btn, .pill { min-height: 44px; }
+  .btn.sm { min-height: 40px; }
+  .tbl { font-size: 13px; }
+  .glass-dlg { padding: 16px; width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 94vh; }
+  .tabbar {
+    display: flex; position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px; gap: 2px; border-radius: 22px; box-shadow: 0 10px 34px rgba(61,33,5,.22);
+  }
+  .tabbar a, .tabbar button {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: 0;
+    border: 0; background: none; font: inherit; font-size: 11px; color: var(--muted); border-radius: 16px; text-decoration: none; cursor: pointer;
+  }
+  .tabbar .ico { font-size: 19px; line-height: 1; }
+  .tabbar a.on { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+}
