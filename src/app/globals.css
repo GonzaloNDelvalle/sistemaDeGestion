@@ -202,3 +202,52 @@ input[type="checkbox"], .field input[type="checkbox"] {
   accent-color: var(--brand); cursor: pointer;
 }
 input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
+
+/* Botones: más suaves y con relieve sutil */
+.btn { border-radius: 12px; font-weight: 500; box-shadow: 0 1px 2px rgba(61,33,5,.06), 0 1px 0 rgba(255,255,255,.7) inset; }
+.btn:hover { box-shadow: 0 4px 14px rgba(61,33,5,.12); transform: translateY(-1px); }
+.btn:active { transform: scale(.97); box-shadow: none; }
+.btn.primary { box-shadow: 0 6px 18px rgba(61,33,5,.22); }
+.btn.primary:hover { box-shadow: 0 8px 22px rgba(61,33,5,.28); }
+
+/* Ajustes: tarjetas por tema, filas texto + control */
+.ajx { display: grid; gap: 16px; max-width: 760px; }
+.ajx-head h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+.ajx-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.ajx-card { background: rgba(255,255,255,.55); border: 1px solid var(--glass-line); border-radius: 18px; padding: 6px 20px 8px; box-shadow: 0 2px 10px rgba(61,33,5,.05); }
+.ajx-card-h { padding: 14px 0 6px; }
+.ajx-card-h h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--brand-2); font-weight: 700; }
+.ajx-card-h p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ajx-card-b { display: grid; }
+.ajx-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 8px 24px; align-items: center; padding: 14px 0; border-top: 1px solid rgba(61,33,5,.08); cursor: default; }
+.ajx-card-b > .ajx-row:first-child { border-top: 0; }
+.ajx-txt { display: grid; gap: 2px; }
+.ajx-label { font-weight: 600; font-size: 14.5px; color: var(--ink); }
+.ajx-hint { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.ajx-ctl { display: flex; justify-content: flex-end; }
+.ajx-ctl > input, .ajx-suffix { width: 100%; }
+.ajx input:not([type=checkbox]):not([type=color]) { min-height: 42px; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--ink); border: 1px solid rgba(61,33,5,.14); background: rgba(255,255,255,.85); border-radius: 12px; width: 100%; transition: border-color .15s, box-shadow .15s; }
+.ajx input:focus-visible { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(142,90,53,.18); }
+.ajx-suffix { position: relative; display: block; }
+.ajx-suffix input { padding-right: 38px !important; text-align: right; }
+.ajx-suffix > span { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
+.ajx-example { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(142,90,53,.09); color: var(--ink); font-size: 13px; }
+.ajx-color { display: inline-flex; align-items: center; gap: 10px; }
+.ajx-color code, .ajx-swatch { font-size: 12.5px; color: var(--muted); }
+.ajx input[type=color] { width: 44px; height: 44px; padding: 3px; border: 1px solid rgba(61,33,5,.14); border-radius: 12px; background: #fff; cursor: pointer; }
+.ajx-switch { position: relative; display: inline-block; width: 46px; height: 26px; }
+.ajx-switch input[type=checkbox] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.ajx-switch i { position: absolute; inset: 0; border-radius: 99px; background: rgba(61,33,5,.22); transition: background .2s; }
+.ajx-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.ajx-switch input:checked + i { background: var(--brand); }
+.ajx-switch input:checked + i::after { transform: translateX(20px); }
+.ajx-switch input:focus-visible + i { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+.ajx-bar { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; padding: 12px 14px; border-radius: 16px; background: rgba(255,252,247,.85); backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: 0 8px 28px rgba(61,33,5,.14); }
+.ajx .chips { padding: 6px 0 12px; }
+.ajx .chip { background: #fff; border: 1px solid rgba(61,33,5,.12); }
+.ajx-add { display: flex; gap: 8px; align-items: center; padding: 4px 0 14px; }
+.ajx-add input:not([type=color]) { flex: 1; }
+.ajx-add .btn { flex: none; }
+@media (max-width: 640px) { .ajx-row { grid-template-columns: 1fr; } .ajx-ctl { justify-content: flex-start; } }
+.ajx input, .ajx-suffix { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.ajx-ctl { min-width: 0; }
