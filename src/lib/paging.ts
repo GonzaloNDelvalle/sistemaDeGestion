@@ -8,3 +8,5 @@ export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0
 export const STOCK_PAGE = 50;
 export const PRODUCT_PAGE = 30;
 export const CUSTOMER_PAGE = 40;
+export const COMPRAS_PAGE = 30;
+export const COSTOS_PAGE = 40;

@@ -1,7 +1,7 @@
 # Memoria del proyecto
 
 Resumen corto para retomar sin releer todo. Actualizar al terminar cada sesión de trabajo.
-Última actualización: 12/12/2026.
+Última actualización: 13/12/2026.
 
 ## Qué es
 Sistema de gestión propio (stock, ventas, costos, ganancias, calculadora de precios) que funciona solo o conectado a una web. Una instalación por cliente, mismo código, todo configurable (nada de OL fijo en el código).
@@ -30,7 +30,7 @@ Idea a futuro: vender el sistema y webs a otros clientes.
 - Comisiones configurables por la dueña.
 
 ## Estado
-**Etapa actual: 4. Conector con la web (lado del sistema hecho; falta el lado de la web OL)**. Etapa 3 cerrada (Etapa 2 casi cerrada; faltan exportar a Excel, subir logo y pestañas de Ajustes). La etapa 0 solo deja pendiente el cron-job.org (se crea cuando haya URL de la app).
+**Etapa actual: 5-6 (costos, calculadora, ganancias) hechas en código, sin probar con datos reales; conector con la web (etapa 4) ENCENDIDO** (catálogo subido a la web como borradores; la clienta debe completarlos y publicarlos). Etapa 3 cerrada (Etapa 2 casi cerrada; faltan exportar a Excel, subir logo y pestañas de Ajustes). La etapa 0 solo deja pendiente el cron-job.org (se crea cuando haya URL de la app).
 
 Etapa 1 (Diseño) **terminada** el 9/12/2026, pendiente de que la clienta la revise: dos prototipos HTML en `prototipo/` con datos inventados (commit `ecd370e`). Para verlos: `preview_start` "prototipo" y abrir `http://127.0.0.1:4173/escritorio.html` o `movil.html` (con `localhost` falla, usar 127.0.0.1).
 - **Escritorio** (12 pantallas): Inicio bento, Venta, Stock, Productos, Clientas, Cambios y devoluciones, Compras, Gastos, Calculadora, Ganancias, Importar y exportar, Ajustes. Glassmorphism, marca configurable, hamburguesa, campanita de alertas, aparición al scrollear. Un archivo `ed-*.js` por pantalla; datos en `datos.js`.
@@ -90,6 +90,12 @@ Código en `src/modules/conector/` (firma HMAC, cliente, outbox con orden estric
 **Desplegado el 12/12/2026**: sistema (commit 8706133, push hecho) y web OL (migración `20261212020000_connector` aplicada en su Neon; rama `feat/system-connector` mergeada en `main` de olecommerce, commit a072d0c). Variables cargadas en Vercel (sistema y web); `CRON_SECRET` de la web se regeneró. Dos crons en cron-job.org cada 5 min (sistema `/api/cron/outbox` ya da 200; web `/api/cron/connector-outbox`). **El conector sigue APAGADO**: en la web `CONNECTOR_ENABLED=false` y en el sistema la conexión está sin activar (Ajustes > Conexión web).
 **Para encenderlo**: probar antes en una rama Neon de desarrollo (no hay pruebas de integración de la web con base), cambiar `CONNECTOR_ENABLED=true` en la web, activar la conexión en el sistema (tipo OL, dirección de la web), "Subir el catálogo" y revisar el stock con el control diario. La web aún no usa `ProductVariant.cashPrice` (precio de transferencia por variante): la tienda sigue con el 15 % global.
 **Pendiente**: definir recargo de lista en cambios con la clienta, Sentry, usar `cashPrice` en la tienda OL.
+
+## Etapas 5 y 6 (Costos, calculadora, gastos, ganancias): hechas el 13/12/2026 (commit sin push)
+Migración `compras_gastos` aplicada en Neon (Purchase, PurchaseLine, ExpenseCategory, Expense). Pantallas solo dueña: `/compras` (compras con costo promedio ponderado y de reposición, prorrateo de envío, anular compra; pestaña "Cargar costos" para el stock existente), `/gastos` (por mes, fijos/variables, anular), `/calculadora` (directo e inverso, mínimo sin pérdida, "usar este precio" pide confirmar y se envía a la web), `/ganancias` (período, total vendido siempre, ganancia solo con costo y % cubierto, por canal/categoría/producto/medio, margen bajo, resultado = ganancia − gastos). Ajustes > Comisiones: % por medio de pago. Código en `src/modules/{compras,gastos,calculadora,ganancias}`; cálculo puro con tests (`cost.ts`, `calc.ts`, `report.ts`). 70 tests.
+**No se probó en el navegador con datos reales**: crear un usuario de prueba en la base compartida con producción fue bloqueado. Probar a mano: una compra de un producto sin web (Sale), anularla, un gasto, la calculadora y Ganancias con una venta.
+Decisiones: devoluciones restan en el mes de la devolución (no el de la venta); comisión única por medio (sin reglas por cuotas/fechas, `FeeRule` queda para después); gastos fijos se cargan cada mes (sin recurrencia automática).
+**Pendiente**: Etapa 7 (alertas, push, email diario, celular/PWA), pestaña Alertas en Ajustes, FeeRule por cuotas, exportar a Excel desde las pantallas nuevas, subir logo desde Ajustes, Sentry sin DSN cargado (crear proyecto y cargar `NEXT_PUBLIC_SENTRY_DSN`/`SENTRY_DSN` en Vercel), definir recargo de lista en cambios con la clienta.
 
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).

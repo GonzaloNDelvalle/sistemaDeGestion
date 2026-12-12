@@ -120,3 +120,11 @@ export async function setUserRole(id: string, role: string): Promise<Result> {
   await db.user.update({ where: { id }, data: { role } });
   return { ok: true };
 }
+
+/** Comisión que se descuenta de cada cobro con un medio de pago (la dueña la carga según lo que le cobra cada medio). */
+export async function setPaymentFee(id: string, fee: number): Promise<Result> {
+  await requireRole("OWNER");
+  if (!Number.isFinite(fee) || fee < 0 || fee > 50) return fail("La comisión tiene que estar entre 0 y 50 %.");
+  const r = await db.paymentMethod.updateMany({ where: { id, isSystem: false, isStoreCredit: false }, data: { feePercent: Math.round(fee * 100) / 100 } });
+  return r.count ? { ok: true } : fail("El medio de pago no existe.");
+}

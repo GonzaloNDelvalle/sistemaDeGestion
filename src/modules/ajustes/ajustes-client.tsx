@@ -7,7 +7,7 @@ import * as A from "./actions";
 import { Conexion } from "@/modules/conector/conexion-client";
 
 type Data = Awaited<ReturnType<typeof getAjustesData>>;
-const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["usuarios", "Usuarios"], ["web", "Conexión web"]] as const;
+const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["comisiones", "Comisiones"], ["usuarios", "Usuarios"], ["web", "Conexión web"]] as const;
 const ROLE = { OWNER: "Dueña", SELLER: "Vendedora" } as const;
 
 export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
@@ -36,6 +36,7 @@ export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
         {tab === "general" && <General data={data.general} run={run} pending={pending} />}
         {tab === "catalogo" && <Catalogo data={data} run={run} pending={pending} />}
         {tab === "web" && <Conexion data={data.conexion} />}
+        {tab === "comisiones" && <Comisiones methods={data.methods} run={run} pending={pending} />}
         {tab === "usuarios" && <Usuarios data={data} meId={meId} run={run} pending={pending} />}
         <p className={msg?.ok ? "okmsg" : "err"} role="status" style={{ marginTop: 12, minHeight: 20 }}>{msg?.text}</p>
       </section>
@@ -147,5 +148,20 @@ function Usuarios({ data, meId, run, pending }: { data: Data; meId: string; run:
       </form>
       <p className="muted small" style={{ margin: "14px 0 0" }}>La vendedora vende y consulta stock, clientas, cambios y devoluciones. No ve costos ni ganancias.</p>
     </>
+  );
+}
+
+function Comisiones({ methods, run, pending }: { methods: Data["methods"]; run: (fn: () => Promise<A.Result>, okText: string, after?: () => void) => void; pending: boolean }) {
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(methods.map((m) => [m.id, String(m.fee)])));
+  return (
+    <div>
+      <p className="muted small" style={{ marginTop: 0 }}>Porcentaje que se queda cada medio de pago de cada cobro (por ejemplo, lo que cobra Mercado Pago). Se descuenta de la ganancia y se usa en la calculadora. Las ventas ya hechas no cambian. Hoy es un porcentaje único por medio: las cuotas con otro costo se prueban en la calculadora.</p>
+      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Medio de pago</th><th>Precio</th><th className="r">Comisión (%)</th><th /></tr></thead><tbody>
+        {methods.map((m) => (
+          <tr key={m.id}><td>{m.name}</td><td>{m.list ? "Lista" : "Efectivo / transferencia"}</td>
+            <td className="r"><input className="cell" inputMode="decimal" aria-label={`Comisión de ${m.name}`} value={vals[m.id] ?? ""} onChange={(e) => setVals({ ...vals, [m.id]: e.target.value })} /></td>
+            <td><button className="btn sm" disabled={pending} onClick={() => run(() => A.setPaymentFee(m.id, parseNum(vals[m.id]) ?? NaN), `Comisión de ${m.name} guardada`)}>Guardar</button></td></tr>))}
+      </tbody></table></div>
+    </div>
   );
 }

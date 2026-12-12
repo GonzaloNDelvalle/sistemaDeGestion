@@ -97,16 +97,17 @@ model Color {
 }
 
 model Supplier {
-  id        String    @id @default(cuid())
-  name      String    @unique
+  id        String     @id @default(cuid())
+  name      String     @unique
   contact   String?
   phone     String?
   email     String?
   notes     String?
-  isActive  Boolean   @default(true)
+  isActive  Boolean    @default(true)
   products  Product[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  purchases Purchase[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }
 
 model Product {
@@ -152,6 +153,7 @@ model Variant {
   replacementCost   Decimal?        @db.Decimal(12, 2)
   isActive          Boolean         @default(true)
   movements         StockMovement[]
+  purchaseLines     PurchaseLine[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -561,4 +563,73 @@ model ReconciliationRun {
   status    String
   diffCount Int      @default(0)
   detail    Json
+}
+
+enum PurchaseStatus {
+  RECEIVED
+  CANCELLED
+}
+
+/// Compra de mercadería a un proveedor. Al registrarla suma stock y actualiza el costo.
+model Purchase {
+  id           String         @id @default(cuid())
+  /// Lo genera el navegador: si el envío se repite no se duplica la compra.
+  requestId    String?        @unique
+  supplierId   String?
+  supplier     Supplier?      @relation(fields: [supplierId], references: [id])
+  date         DateTime
+  /// Envío y otros gastos de la compra: se reparten entre las líneas según su valor.
+  extraCosts   Decimal        @default(0) @db.Decimal(12, 2)
+  /// Suma de las líneas más los gastos adicionales.
+  total        Decimal        @db.Decimal(12, 2)
+  notes        String?
+  status       PurchaseStatus @default(RECEIVED)
+  userId       String
+  cancelledAt  DateTime?
+  cancelReason String?
+  lines        PurchaseLine[]
+  createdAt    DateTime       @default(now())
+
+  @@index([date])
+}
+
+model PurchaseLine {
+  id              String   @id @default(cuid())
+  purchaseId      String
+  purchase        Purchase @relation(fields: [purchaseId], references: [id])
+  variantId       String
+  variant         Variant  @relation(fields: [variantId], references: [id])
+  quantity        Int
+  unitCost        Decimal  @db.Decimal(12, 2)
+  /// Costo unitario con la parte que le toca de los gastos adicionales.
+  landedUnitCost  Decimal  @db.Decimal(12, 2)
+  /// Costos de la variante antes de esta compra (para deshacerla).
+  prevAvgCost     Decimal? @db.Decimal(12, 2)
+  prevReplacement Decimal? @db.Decimal(12, 2)
+
+  @@index([purchaseId])
+  @@index([variantId])
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  expenses  Expense[]
+  createdAt DateTime  @default(now())
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  categoryId  String
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  date        DateTime
+  amount      Decimal         @db.Decimal(12, 2)
+  /// Fijo (alquiler, sueldos) o variable.
+  isFixed     Boolean         @default(false)
+  description String?
+  userId      String
+  voidedAt    DateTime?
+  createdAt   DateTime        @default(now())
+
+  @@index([date])
 }
