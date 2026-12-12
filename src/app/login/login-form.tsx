@@ -20,7 +20,7 @@ export function LoginForm({ logoUrl, name }: { logoUrl: string; name: string }) 
     });
     if (error) {
       // Mismo mensaje para email inexistente y clave incorrecta: no revela qué usuarios existen.
-      setError(error.status === 403 ? "Este usuario está desactivado." : error.status === 429 ? "Demasiados intentos. Esperá un momento." : "Email o clave incorrectos.");
+      setError(error.code === "INVALID_ORIGIN" || error.code === "MISSING_OR_NULL_ORIGIN" ? "Entrá desde la dirección oficial del sistema (la de siempre) para ingresar." : error.status === 403 ? "Este usuario está desactivado." : error.status === 429 ? "Demasiados intentos. Esperá un momento." : "Email o clave incorrectos.");
       setBusy(false);
       return;
     }

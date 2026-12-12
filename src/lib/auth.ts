@@ -8,7 +8,14 @@ import { db } from "@/lib/db";
  * Login con email y clave. Nadie se registra solo (disableSignUp): la dueña crea a cada persona.
  * Roles: OWNER (todo) y SELLER (sin costos, ganancias, compras, gastos ni ajustes).
  */
+// Direcciones propias de este despliegue (Vercel las inyecta): así se puede ingresar también desde el alias del
+// proyecto o de la rama, no solo desde BETTER_AUTH_URL. Es lo mismo que ya sirve esta app, no un dominio ajeno.
+const trustedOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  .filter((h): h is string => Boolean(h))
+  .map((h) => `https://${h}`);
+
 export const auth = betterAuth({
+  trustedOrigins,
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10, maxPasswordLength: 128 },
   user: {
