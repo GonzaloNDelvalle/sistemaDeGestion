@@ -105,6 +105,8 @@ Campanita con más avisos y enlaces (`getAlerts(role)` en `src/modules/inicio/qu
 Rutas propias bajo `/m` (`src/app/m/`, estilos `mobile.css` bajo `.mx`, componentes en `src/modules/movil/`): Inicio (cobrado hoy vs ayer, ganancia, para reponer, últimas ventas), Venta (buscador + categorías, grilla por prenda, hoja de talle/color, carrito, un medio de pago, sin descuentos ni clientas), Stock (consulta), Calcular y Ganancia (solo dueña), Cuenta (clave, versión completa, instalar, salir). Barra inferior flotante con botón central de Venta; vendedora ve Inicio, Venta y Stock. En celular la raíz `/` redirige a `/m` (proxy por user-agent); "Versión completa" deja la cookie `full`. La web instalada arranca en `/m`. Probado visualmente en una página temporal con datos falsos (ya borrada); no probado con sesión real ni en un celular. Los arreglos anteriores (alertas opacas, Venta con buscador, exportar) están en el commit local 6955440.
 **Pendiente móvil**: ajustar stock desde el celular, descuentos/clienta en la venta móvil, push, email diario.
 
+**Rediseño de escritorio (13/12/2026, commit local sin push)**: mismo estilo que el móvil: superficies cálidas con sombra, botones con degradé de marca, campos redondeados, tarjeta `.hero` en Inicio, barra lateral fija con íconos desde 1100 px (cajón con hamburguesa en pantallas menores). Todo en el bloque final de `globals.css`; las clases no cambiaron. Falta pulir pantalla por pantalla (Venta, Productos, Ganancias, Ajustes) con datos reales.
+
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).
 - No modificar `olecommerce` desde este proyecto.

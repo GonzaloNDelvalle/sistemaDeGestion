@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NAV } from "@/lib/nav";
 import { Logo } from "@/components/logo";
 import { LogoutButton } from "@/components/logout-button";
+import { Icon } from "@/modules/movil/ui";
 
 type Props = {
   brand: { name: string; primary: string; accent: string; logoUrl: string | null };
@@ -12,6 +13,8 @@ type Props = {
   alerts: { title: string; sub: string; href?: string; tone?: "bad" | "warn" }[];
   children: React.ReactNode;
 };
+
+const ICON = { "/": "home", "/venta": "bag", "/ventas": "list", "/stock": "box", "/productos": "tag", "/clientas": "users", "/cambios": "swap", "/calculadora": "calc", "/ganancias": "trend", "/compras": "cart", "/gastos": "wallet", "/importar": "upload", "/ajustes": "cog" } as const;
 
 export function AppShell({ brand, user, alerts, children }: Props) {
   const pathname = usePathname();
@@ -79,25 +82,26 @@ export function AppShell({ brand, user, alerts, children }: Props) {
       </nav>
 
       <div className={`scrim${menu ? " on" : ""}`} onClick={() => setMenu(false)} />
-      <aside id="drawer" ref={drawerRef} className={`glass strong${menu ? " on" : ""}`} aria-label="Menú principal" inert={!menu}>
+      <aside id="drawer" ref={drawerRef} className={`glass strong${menu ? " on" : ""}`} aria-label="Menú principal">
         <div className="logo"><Logo src={brand.logoUrl ?? "/logo.png"} name={brand.name} height={34} className="brand-ink" /><span>Sistema de gestión</span></div>
         <nav id="nav">
           {items.filter((n) => !n.hidden).map((n) => (
             <div key={n.href}>
               {n.group && <div className="grp">{n.group}</div>}
               {n.soon ? (
-                <span className="soon-item" aria-disabled="true"><span className="ico" aria-hidden="true">{n.icon}</span>{n.label}<span className="tag">Pronto</span></span>
+                <span className="soon-item" aria-disabled="true"><span className="ico" aria-hidden="true"><Icon name={ICON[n.href as keyof typeof ICON] ?? "list"} size={20} /></span>{n.label}<span className="tag">Pronto</span></span>
               ) : (
                 <Link href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
-                  <span className="ico" aria-hidden="true">{n.icon}</span>{n.label}
+                  <span className="ico" aria-hidden="true"><Icon name={ICON[n.href as keyof typeof ICON] ?? "list"} size={20} /></span>{n.label}
                 </Link>
               )}
             </div>
           ))}
         </nav>
         <div className="side-foot">
-          <p className="muted small" style={{ margin: "0 0 8px" }}>{user.name} · {user.role === "OWNER" ? "Dueña" : "Vendedora"} · <Link href="/cuenta">Mi cuenta</Link></p>
-          <Link href="/m" className="small only-m" style={{ display: "block", margin: "0 0 8px" }}>Ir a la versión celular →</Link>
+          <div className="side-user"><span className="avatar" aria-hidden="true">{initials}</span><div><b>{user.name}</b><span>{user.role === "OWNER" ? "Dueña" : "Vendedora"}</span></div></div>
+          <Link href="/cuenta" className="btn sm" style={{ textAlign: "center" }}>Mi cuenta</Link>
+          <Link href="/m" className="small only-m" style={{ display: "block", textAlign: "center" }}>Ir a la versión celular →</Link>
           <LogoutButton />
         </div>
       </aside>

@@ -25,11 +25,14 @@ async function Body() {
         </div>
       </div>
 
-      <div className="kpis">
-        <div className="kpi"><div className="eyebrow">Ventas de hoy</div><div className="mid">{h.count}</div></div>
-        <div className="kpi"><div className="eyebrow">Cobrado hoy</div><div className="mid num">{ars(h.collected)}</div></div>
+      <div className="hero-grid">
+        <section className="hero" aria-label="Cobrado hoy">
+          <div className="eyebrow">Cobrado hoy</div>
+          <div className="big num">{ars(h.collected)}</div>
+          <div className="sub"><span className="pill-d">{h.count} {h.count === 1 ? "venta" : "ventas"}</span>{h.count ? `ticket promedio ${ars(h.collected / h.count)}` : "todavía sin ventas"}</div>
+        </section>
         {h.refundedToday !== null && <div className="kpi"><div className="eyebrow">Devuelto hoy</div><div className="mid num">{ars(h.refundedToday)}</div></div>}
-        <div className="kpi"><div className="eyebrow">Para recibir</div><div className="mid" style={{ color: h.pending ? "var(--warn)" : "inherit" }}>{h.pending}</div></div>
+        <div className="kpi"><div className="eyebrow">Para recibir</div><div className="mid" style={{ color: h.pending ? "var(--warn)" : "inherit" }}>{h.pending}</div><div className="muted small">devoluciones y cambios</div></div>
       </div>
 
       <div className="sale-grid" style={{ marginTop: 16 }}>
