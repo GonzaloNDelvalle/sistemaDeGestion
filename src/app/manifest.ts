@@ -8,7 +8,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     name: brand.name,
     short_name: brand.name.length > 12 ? brand.name.split(" ")[0] : brand.name,
     description: "Stock, ventas, costos y ganancias",
-    start_url: "/",
+    start_url: "/m",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -35,6 +35,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
   // Barra inferior del celular: lo que se usa con el pulgar. La vendedora solo ve lo suyo; el resto está en "Más".
   const TABS = ["/", "/venta", "/stock", "/calculadora"];
   const SHORT: Record<string, string> = { "/calculadora": "Calcular" };
+  const MOBILE_HREF: Record<string, string> = { "/": "/m", "/venta": "/m/venta", "/stock": "/m/stock", "/calculadora": "/m/calcular" };
   const tabs = TABS.map((h) => items.find((n) => n.href === h)).filter((n): n is NonNullable<typeof n> => !!n && !n.soon);
   const initials = user.name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
   const vars = { "--brand": brand.primary, "--brand-2": brand.accent } as CSSProperties;
@@ -70,7 +71,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
 
       <nav className="tabbar glass strong" aria-label="Atajos">
         {tabs.map((n) => (
-          <Link key={n.href} href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
+          <Link key={n.href} href={MOBILE_HREF[n.href] ?? n.href}>
             <span className="ico" aria-hidden="true">{n.icon}</span><span>{SHORT[n.href] ?? n.label.split(" ")[0]}</span>
           </Link>
         ))}
@@ -96,6 +97,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
         </nav>
         <div className="side-foot">
           <p className="muted small" style={{ margin: "0 0 8px" }}>{user.name} · {user.role === "OWNER" ? "Dueña" : "Vendedora"} · <Link href="/cuenta">Mi cuenta</Link></p>
+          <Link href="/m" className="small only-m" style={{ display: "block", margin: "0 0 8px" }}>Ir a la versión celular →</Link>
           <LogoutButton />
         </div>
       </aside>

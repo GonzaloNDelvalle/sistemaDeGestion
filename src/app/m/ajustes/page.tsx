@@ -1,0 +1,16 @@
+import { Suspense } from "react";
+import { requireUser } from "@/lib/session";
+import { MobileAccount } from "@/modules/movil/account-mobile";
+
+export default function MobileAjustes() {
+  return (
+    <Suspense fallback={null}>
+      <Body />
+    </Suspense>
+  );
+}
+
+async function Body() {
+  const user = await requireUser();
+  return <MobileAccount name={user.name} email={user.email} owner={user.role === "OWNER"} />;
+}

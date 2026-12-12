@@ -298,3 +298,5 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   .ajx-bar .btn { width: 100%; }
   .tabbar a span:last-child, .tabbar button span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+.only-m { display: none !important; }
+@media (max-width: 760px) { .only-m { display: block !important; } }
