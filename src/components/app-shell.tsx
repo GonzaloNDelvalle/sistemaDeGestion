@@ -33,7 +33,8 @@ export function AppShell({ brand, user, alerts, children }: Props) {
   useEffect(() => { if (menu) drawerRef.current?.querySelector("a")?.focus(); }, [menu]);
 
   // Barra inferior del celular: lo que se usa con el pulgar. La vendedora solo ve lo suyo; el resto está en "Más".
-  const TABS = ["/", "/venta", "/stock", "/calculadora", "/ganancias"];
+  const TABS = ["/", "/venta", "/stock", "/calculadora"];
+  const SHORT: Record<string, string> = { "/calculadora": "Calcular" };
   const tabs = TABS.map((h) => items.find((n) => n.href === h)).filter((n): n is NonNullable<typeof n> => !!n && !n.soon);
   const initials = user.name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
   const vars = { "--brand": brand.primary, "--brand-2": brand.accent } as CSSProperties;
@@ -70,7 +71,7 @@ export function AppShell({ brand, user, alerts, children }: Props) {
       <nav className="tabbar glass strong" aria-label="Atajos">
         {tabs.map((n) => (
           <Link key={n.href} href={n.href} className={current?.href === n.href ? "on" : ""} aria-current={current?.href === n.href ? "page" : undefined}>
-            <span className="ico" aria-hidden="true">{n.icon}</span><span>{n.label.split(" ")[0]}</span>
+            <span className="ico" aria-hidden="true">{n.icon}</span><span>{SHORT[n.href] ?? n.label.split(" ")[0]}</span>
           </Link>
         ))}
         <button type="button" onClick={() => setMenu(true)} aria-label="Más opciones"><span className="ico" aria-hidden="true">☰</span><span>Más</span></button>

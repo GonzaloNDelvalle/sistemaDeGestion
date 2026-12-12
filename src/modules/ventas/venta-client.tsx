@@ -91,12 +91,13 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, SKU, color o talle" autoComplete="off" aria-label="Buscar producto" />
           <div className="pills" style={{ margin: "12px 0" }}><button className={`pill${cat === "" ? " on" : ""}`} aria-pressed={cat === ""} onClick={() => setCat("")}>Todas</button>{categories.map((c) => <button key={c.id} className={`pill${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>)}</div>
           <div>
-            {hits.map((v) => { const free = v.stock - inCart(v.id); return (
+            {(q.trim() || cat ? hits : []).map((v) => { const free = v.stock - inCart(v.id); return (
               <button key={v.id} className="hit" disabled={free <= 0} onClick={() => add(v.id)}>
                 <span>{v.hex && <span className="sw" style={{ background: v.hex }} />}<strong>{v.name}</strong> · {v.size}{v.color ? ` · ${v.color}` : ""}<br /><span className="muted small">{v.sku} · {free <= 0 ? "sin stock disponible" : `quedan ${free}`}</span></span>
                 <span style={{ textAlign: "right" }}><strong className="num">{ars(v.cash)}</strong><br /><span className="muted small">{v.noSurcharge ? "sin recargo" : `lista ${ars(listPrice(v.cash, surcharge))}`}</span>{v.noSurcharge && <><br /><span className="tag">Sin recargo</span></>}{v.stock > 0 && v.stock <= v.min && <><br /><span className="tag warn">Poco stock</span></>}</span>
               </button>); })}
-            {hits.length === 0 && <p className="muted">{loading ? "Buscando…" : !q.trim() && !cat ? "Todavía no hay productos cargados." : "Sin resultados."}</p>}
+            {!q.trim() && !cat && <p className="muted">Buscá un producto por nombre, SKU, color o talle, o elegí una categoría.</p>}
+            {(q.trim() || cat) && hits.length === 0 && <p className="muted">{loading ? "Buscando…" : "Sin resultados."}</p>}
             {hits.length >= 40 && <p className="muted small">Mostrando los primeros 40: escribí más del nombre, talle o color para afinar.</p>}
           </div>
         </section>
