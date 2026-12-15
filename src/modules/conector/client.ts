@@ -7,7 +7,7 @@ export const API = "/api/connector/v1";
 
 /** La clave compartida vive solo en el entorno (32 bytes o más). */
 export function connectorSecret(): string | null {
-  const s = process.env.CONNECTOR_SECRET;
+  const s = process.env.CONNECTOR_SECRET?.trim();
   return s && s.length >= 32 ? s : null;
 }
 

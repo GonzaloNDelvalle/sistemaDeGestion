@@ -107,6 +107,8 @@ Rutas propias bajo `/m` (`src/app/m/`, estilos `mobile.css` bajo `.mx`, componen
 
 **Rediseño de escritorio (13/12/2026, commit local sin push)**: mismo estilo que el móvil: superficies cálidas con sombra, botones con degradé de marca, campos redondeados, tarjeta `.hero` en Inicio, barra lateral fija con íconos desde 1100 px (cajón con hamburguesa en pantallas menores). Todo en el bloque final de `globals.css`; las clases no cambiaron. Falta pulir pantalla por pantalla (Venta, Productos, Ganancias, Ajustes) con datos reales.
 
+**Cron de la web y diferencias (15/12/2026)**: el cron de la web (`/api/cron/connector-outbox`) daba 401 porque en cron-job.org la cabecera se llamaba `CRON_SECRET` en vez de `Authorization` (valor `Bearer <secreto>`). Se regeneró también el `CRON_SECRET` de la web en Vercel (producción y preview, redesplegado). Corregida la cabecera, el job da 200 cada 5 min (verificado 19:50 y 19:55 del 15/12). Ojo: el dominio sin `www` o `http` redirige (308) y se pierde la cabecera; el job usa `https://www.olindumenti.com.ar`. Los secretos son "sensitive": no se pueden leer, solo reemplazar. Las 104 diferencias del control diario son SKUs viejos de la web sin prefijo `OI-` (`unknownInSystem`), no fallos: se van archivando/borrando esos productos en la web. Aún no llegó ningún evento web→sistema (no hubo órdenes pagadas). Idea pendiente: `trim()` de `CRON_SECRET`/`CONNECTOR_SECRET` en el sistema (la web ya lo hace).
+
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).
 - No modificar `olecommerce` desde este proyecto.
