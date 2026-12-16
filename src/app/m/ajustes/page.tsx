@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/session";
+import { pushConfigured, vapidPublicKey } from "@/modules/avisos/channels";
 import { MobileAccount } from "@/modules/movil/account-mobile";
 
 export default function MobileAjustes() {
@@ -12,5 +13,5 @@ export default function MobileAjustes() {
 
 async function Body() {
   const user = await requireUser();
-  return <MobileAccount name={user.name} email={user.email} owner={user.role === "OWNER"} />;
+  return <MobileAccount name={user.name} email={user.email} owner={user.role === "OWNER"} pushKey={pushConfigured() ? vapidPublicKey() : ""} />;
 }

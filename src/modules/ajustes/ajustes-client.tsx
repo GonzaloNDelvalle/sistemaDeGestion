@@ -5,9 +5,11 @@ import { parseNum } from "@/lib/number";
 import type { getAjustesData } from "./queries";
 import * as A from "./actions";
 import { Conexion } from "@/modules/conector/conexion-client";
+import * as AV from "@/modules/avisos/actions";
+import { PushToggle } from "@/modules/avisos/push-toggle";
 
 type Data = Awaited<ReturnType<typeof getAjustesData>>;
-const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["comisiones", "Comisiones"], ["usuarios", "Usuarios"], ["web", "Conexión web"]] as const;
+const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["comisiones", "Comisiones"], ["usuarios", "Usuarios"], ["alertas", "Alertas"], ["web", "Conexión web"]] as const;
 const ROLE = { OWNER: "Dueña", SELLER: "Vendedora" } as const;
 
 export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
@@ -37,6 +39,7 @@ export function AjustesClient({ data, meId }: { data: Data; meId: string }) {
         {tab === "catalogo" && <Catalogo data={data} run={run} pending={pending} />}
         {tab === "web" && <Conexion data={data.conexion} />}
         {tab === "comisiones" && <Comisiones methods={data.methods} run={run} pending={pending} />}
+        {tab === "alertas" && <Alertas data={data.alertas} run={run} pending={pending} />}
         {tab === "usuarios" && <Usuarios data={data} meId={meId} run={run} pending={pending} />}
         <p className={msg?.ok ? "okmsg" : "err"} role="status" style={{ marginTop: 12, minHeight: 20 }}>{msg?.text}</p>
       </section>
@@ -192,5 +195,43 @@ function Comisiones({ methods, run, pending }: { methods: Data["methods"]; run: 
             <td><button className="btn sm" disabled={pending} onClick={() => run(() => A.setPaymentFee(m.id, parseNum(vals[m.id]) ?? NaN), `Comisión de ${m.name} guardada`)}>Guardar</button></td></tr>))}
       </tbody></table></div>
     </div>
+  );
+}
+
+function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return <span className="ajx-switch"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden="true" /></span>;
+}
+
+function Alertas({ data, run, pending }: { data: Data["alertas"]; run: RunFn; pending: boolean }) {
+  const [f, setF] = useState({ pushStock: data.pushStock, pushWebSale: data.pushWebSale, pushWebIssue: data.pushWebIssue, emailDaily: data.emailDaily, emailDiffs: data.emailDiffs, dailySummaryHour: String(data.dailySummaryHour), dailySummaryEmail: data.dailySummaryEmail });
+  const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testing, startTest] = useTransition();
+  const sendMail = () => startTest(async () => { const r = await AV.sendTestEmail(); setTest(r.ok ? { ok: true, text: r.info ?? "Enviado" } : { ok: false, text: r.error }); });
+  const hour = Math.min(23, Math.max(0, parseInt(f.dailySummaryHour, 10) || 0));
+  return (
+    <form className="ajx" onSubmit={(e) => { e.preventDefault(); run(() => AV.saveAlertSettings({ ...f, dailySummaryHour: hour }), "Alertas guardadas"); }}>
+      <header className="ajx-head"><h2>Alertas</h2><p>Qué avisos llegan y por dónde. En el panel, la campanita siempre muestra todo lo pendiente.</p></header>
+
+      <Card title="Avisos al celular (push)" desc="Aparecen en los dispositivos donde activaste los avisos. En iPhone: iOS 16.4 o superior y la app agregada a la pantalla de inicio.">
+        {!data.pushReady && <p className="err small" style={{ margin: 0 }}>Faltan las claves de avisos en el servidor (VAPID). Hasta cargarlas no se puede activar ningún dispositivo.</p>}
+        <Row label="Stock bajo o agotado" hint="Una vez por día y por prenda, después de una venta."><Switch checked={f.pushStock} onChange={(v) => setF({ ...f, pushStock: v })} /></Row>
+        <Row label="Venta en la web" hint="Cuando entra una orden pagada. Solo la dueña."><Switch checked={f.pushWebSale} onChange={(v) => setF({ ...f, pushWebSale: v })} /></Row>
+        <Row label="Algo de la web para revisar" hint="Sobreventa, pago sin stock, reintegro o diferencias del control diario. Solo la dueña."><Switch checked={f.pushWebIssue} onChange={(v) => setF({ ...f, pushWebIssue: v })} /></Row>
+        <p className="muted small" style={{ margin: "4px 0" }}>Dispositivos activados: <b>{data.devices}</b>. Cada persona activa el suyo.</p>
+        {data.pushReady && <PushToggle publicKey={data.publicKey} />}
+      </Card>
+
+      <Card title="Email" desc={data.emailReady ? "Se manda con Resend." : "Falta configurar Resend en el servidor (RESEND_API_KEY y EMAIL_FROM): hasta entonces no sale ningún email."}>
+        <Row label="Resumen diario" hint="Ventas del día, stock bajo y pendientes."><Switch checked={f.emailDaily} onChange={(v) => setF({ ...f, emailDaily: v })} /></Row>
+        <Row label="Hora del resumen" hint="Hora de Argentina (0 a 23). Sale una vez por día, desde esa hora."><Suffix unit="h"><input inputMode="numeric" value={f.dailySummaryHour} onChange={(e) => setF({ ...f, dailySummaryHour: e.target.value })} /></Suffix></Row>
+        <Row label="Diferencias con la web" hint="Cuando el control diario encuentra algo distinto o falla."><Switch checked={f.emailDiffs} onChange={(v) => setF({ ...f, emailDiffs: v })} /></Row>
+        <Row label="Enviar a" hint={`Vacío = a las dueñas (${data.ownerEmails.join(", ") || "ninguna"}).`}><input type="email" value={f.dailySummaryEmail} onChange={(e) => setF({ ...f, dailySummaryEmail: e.target.value })} placeholder="Una sola dirección" maxLength={120} /></Row>
+        <div><button type="button" className="btn" disabled={testing || pending || !data.emailReady} onClick={sendMail}>{testing ? "Enviando…" : "Mandar un resumen de prueba"}</button></div>
+        <p className={test?.ok ? "okmsg" : "err"} role="status" style={{ margin: 0, minHeight: 18 }}>{test?.text}</p>
+        <p className="muted small" style={{ margin: 0 }}>Guardá antes de probar si cambiaste la dirección.</p>
+      </Card>
+
+      <div className="ajx-bar"><button className="btn primary" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button></div>
+    </form>
   );
 }

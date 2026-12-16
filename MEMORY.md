@@ -1,7 +1,7 @@
 # Memoria del proyecto
 
 Resumen corto para retomar sin releer todo. Actualizar al terminar cada sesión de trabajo.
-Última actualización: 13/12/2026.
+Última actualización: 15/12/2026.
 
 ## Qué es
 Sistema de gestión propio (stock, ventas, costos, ganancias, calculadora de precios) que funciona solo o conectado a una web. Una instalación por cliente, mismo código, todo configurable (nada de OL fijo en el código).
@@ -108,6 +108,13 @@ Rutas propias bajo `/m` (`src/app/m/`, estilos `mobile.css` bajo `.mx`, componen
 **Rediseño de escritorio (13/12/2026, commit local sin push)**: mismo estilo que el móvil: superficies cálidas con sombra, botones con degradé de marca, campos redondeados, tarjeta `.hero` en Inicio, barra lateral fija con íconos desde 1100 px (cajón con hamburguesa en pantallas menores). Todo en el bloque final de `globals.css`; las clases no cambiaron. Falta pulir pantalla por pantalla (Venta, Productos, Ganancias, Ajustes) con datos reales.
 
 **Cron de la web y diferencias (15/12/2026)**: el cron de la web (`/api/cron/connector-outbox`) daba 401 porque en cron-job.org la cabecera se llamaba `CRON_SECRET` en vez de `Authorization` (valor `Bearer <secreto>`). Se regeneró también el `CRON_SECRET` de la web en Vercel (producción y preview, redesplegado). Corregida la cabecera, el job da 200 cada 5 min (verificado 19:50 y 19:55 del 15/12). Ojo: el dominio sin `www` o `http` redirige (308) y se pierde la cabecera; el job usa `https://www.olindumenti.com.ar`. Los secretos son "sensitive": no se pueden leer, solo reemplazar. Las 104 diferencias del control diario son SKUs viejos de la web sin prefijo `OI-` (`unknownInSystem`), no fallos: se van archivando/borrando esos productos en la web. Aún no llegó ningún evento web→sistema (no hubo órdenes pagadas). Idea pendiente: `trim()` de `CRON_SECRET`/`CONNECTOR_SECRET` en el sistema (la web ya lo hace).
+
+## Etapa 7 (avisos): hecha el 15/12/2026
+Los pendientes de ventas (listado `/ventas` con anular, Clientas con ficha y saldo, cancelar devolución) ya estaban hechos desde el 11/12.
+Código en `src/modules/avisos/`: `channels.ts` (push con web-push/VAPID y email con Resend), `notify.ts` (stock bajo tras vender, venta web, algo de la web para revisar, resumen diario, email de diferencias; dedupe con la tabla `NotificationLog`), `format.ts` (puro, con tests), `push-toggle.tsx` (activar avisos por dispositivo: Mi cuenta, `/m/ajustes` y Ajustes > Alertas). Migración `alertas` (PushSubscription, NotificationLog, 5 interruptores en Settings). `public/sw.js` muestra los push. El resumen diario lo manda el cron externo de 5 min (`/api/cron/outbox`) desde `dailySummaryHour` (hora AR); el control diario (`/api/cron/daily`) avisa por email y push si hay diferencias.
+Variables en Vercel Production (cargadas 15/12): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY` (clave solo de envío "sistema-gestion avisos"), `EMAIL_FROM` = `OL. Indumenti <avisos@mail.olindumenti.com.ar>` (dominio verificado en Resend). Mismas en `.env` local.
+Email probado de verdad. Push y pantallas: probar con sesión de la dueña (activar en el celular, "aviso de prueba").
+**Pendiente**: FeeRule por cuotas, exportar a Excel desde pantallas nuevas, subir logo, Sentry (DSN), recargo de lista en cambios, usar `cashPrice` en la tienda OL; no archivar los productos de ejemplo de la web hasta que la clienta suba los reales.
 
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).

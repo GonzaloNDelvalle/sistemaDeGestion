@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PushToggle } from "@/modules/avisos/push-toggle";
 import { authClient } from "@/lib/auth-client";
 import { Icon } from "./ui";
 
-export function MobileAccount({ name, email, owner }: { name: string; email: string; owner: boolean }) {
+export function MobileAccount({ name, email, owner, pushKey }: { name: string; email: string; owner: boolean; pushKey: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const initials = name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -19,6 +20,11 @@ export function MobileAccount({ name, email, owner }: { name: string; email: str
       <section className="mx-card" style={{ padding: "6px 16px" }}>
         <Link href="/cuenta" className="mx-setrow"><Icon name="key" /><span className="t">Mi cuenta<span>Cambiar la clave y cerrar otras sesiones</span></span></Link>
         <Link href="/?full=1" className="mx-setrow"><Icon name="monitor" /><span className="t">Versión completa<span>Productos, compras, gastos, cambios, importar y más</span></span></Link>
+      </section>
+
+      <section className="mx-card">
+        <h2>Avisos</h2>
+        {pushKey ? <PushToggle publicKey={pushKey} className="mx-btn" /> : <p className="muted small" style={{ margin: 0 }}>Todavía no están configurados en el servidor.</p>}
       </section>
 
       <section className="mx-card">

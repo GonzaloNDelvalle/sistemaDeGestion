@@ -47,6 +47,12 @@ model Settings {
   lowMarginPercent     Decimal  @default(25) @db.Decimal(5, 2)
   dailySummaryHour     Int      @default(20)
   dailySummaryEmail    String?
+  /// Avisos (etapa 7): qué se manda y por dónde. Los push van a los dispositivos activados; los email a `dailySummaryEmail` o, si falta, a las dueñas.
+  pushStock            Boolean  @default(true)
+  pushWebSale          Boolean  @default(true)
+  pushWebIssue         Boolean  @default(true)
+  emailDaily           Boolean  @default(false)
+  emailDiffs           Boolean  @default(true)
   /// Descuento máximo que puede dar una vendedora sin la dueña. 0 = ninguno.
   sellerMaxDiscount    Decimal  @default(10) @db.Decimal(5, 2)
   /// Si la vendedora puede devolver dinero (reintegro). Apagado: solo saldo a favor o cambio.
@@ -192,6 +198,7 @@ model User {
   isActive      Boolean   @default(true)
   sessions      Session[]
   accounts      Account[]
+  pushSubs      PushSubscription[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -632,4 +639,27 @@ model Expense {
   createdAt   DateTime        @default(now())
 
   @@index([date])
+}
+
+/// Dispositivo de un usuario que aceptó recibir avisos push.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+/// Avisos ya enviados: la clave evita repetirlos (por ejemplo `stock-out:<variante>:<día>`).
+model NotificationLog {
+  key       String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

@@ -5,6 +5,8 @@ import { ars } from "@/lib/money";
 import { findDuplicate } from "@/modules/clientas/dedupe";
 import { requireUser } from "@/lib/session";
 import { findCustomers, findSaleVariants } from "./queries";
+import { after } from "next/server";
+import { notifyStockChange } from "@/modules/avisos/notify";
 import { kickOutbox, takeOnWeb, WebConflict } from "@/modules/conector/outbox";
 import { calcSale, effectiveCash, type PricedMethod } from "./pricing";
 
@@ -113,6 +115,7 @@ export async function confirmSale(input: unknown): Promise<SaleResult> {
       return { id: sale.id, number, total: calc.total, pending: sync === "PENDING" };
     }, { timeout: 20000 });
     if (res.pending) kickOutbox();
+    after(() => notifyStockChange(d.lines.map((l) => l.variantId)));
     return { ok: true, id: res.id, number: res.number, total: res.total };
   } catch (e) {
     if (e instanceof SaleError || e instanceof WebConflict) return { ok: false, error: e.message };

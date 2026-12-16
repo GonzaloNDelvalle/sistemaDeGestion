@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { emailConfigured, pushConfigured, vapidPublicKey } from "@/modules/avisos/channels";
 import { getConexionData } from "@/modules/conector/queries";
 
 export async function getAjustesData() {
@@ -18,6 +19,12 @@ export async function getAjustesData() {
       listSurchargePercent: Number(s.listSurchargePercent), lowMarginPercent: Number(s.lowMarginPercent),
       sellerMaxDiscount: Number(s.sellerMaxDiscount), sellerCanRefund: s.sellerCanRefund,
       defaultMinStock: s.defaultMinStock, skuPrefix: s.skuPrefix ?? "",
+    },
+    alertas: {
+      pushStock: s.pushStock, pushWebSale: s.pushWebSale, pushWebIssue: s.pushWebIssue, emailDaily: s.emailDaily, emailDiffs: s.emailDiffs,
+      dailySummaryHour: s.dailySummaryHour, dailySummaryEmail: s.dailySummaryEmail ?? "",
+      pushReady: pushConfigured(), emailReady: emailConfigured(), publicKey: vapidPublicKey(),
+      devices: await db.pushSubscription.count(), ownerEmails: users.filter((u) => u.role === "OWNER" && u.isActive).map((u) => u.email),
     },
     categories: categories.map((c) => ({ id: c.id, name: c.name, used: c._count.products > 0 })),
     sizes: sizes.map((x) => ({ id: x.id, name: x.name, used: x._count.variants > 0 })),

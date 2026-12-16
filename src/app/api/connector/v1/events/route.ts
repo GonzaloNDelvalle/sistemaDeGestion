@@ -1,4 +1,5 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { notifyStockChange, notifyWebIssue, notifyWebSale } from "@/modules/avisos/notify";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { connectorSecret } from "@/modules/conector/client";
@@ -43,6 +44,16 @@ export async function POST(req: NextRequest) {
         ? { lastError: JSON.stringify(out.body).slice(0, 300) }
         : { status, httpStatus: out.status, response: out.body as Prisma.InputJsonValue, lastError: out.status === 200 ? null : JSON.stringify(out.body).slice(0, 300) },
     });
+    if (out.status === 200) {
+      const body = out.body as { saleId?: string; duplicate?: boolean; returnId?: string };
+      if (payload.type === "order.paid" && body.saleId && !body.duplicate) after(async () => {
+        await notifyWebSale(body.saleId!);
+        const lines = await db.saleLine.findMany({ where: { saleId: body.saleId }, select: { variantId: true } });
+        await notifyStockChange(lines.map((l) => l.variantId));
+      });
+      else if (payload.type === "order.paid_without_stock") after(() => notifyWebIssue(`nostock:${eventId}`, "Una orden se pagó en la web sin stock: hay que resolverla."));
+      else if (payload.type === "order.refunded" && out.review) after(() => notifyWebIssue(`refund:${eventId}`, "Llegó un reintegro o contracargo de la web para revisar."));
+    }
     return reply(out.status, out.body);
   } catch (e) {
     console.error("connector inbound", e);

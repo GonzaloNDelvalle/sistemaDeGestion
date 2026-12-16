@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/session";
+import { pushConfigured, vapidPublicKey } from "@/modules/avisos/channels";
 import { CuentaClient } from "@/modules/cuenta/cuenta-client";
 
 export default function CuentaPage() {
@@ -15,7 +16,7 @@ async function Body() {
   return (
     <>
       <div className="top"><div><h1>Mi cuenta</h1></div></div>
-      <CuentaClient name={user.name} email={user.email} role={user.role} />
+      <CuentaClient name={user.name} email={user.email} role={user.role} pushKey={pushConfigured() ? vapidPublicKey() : ""} />
     </>
   );
 }

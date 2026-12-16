@@ -1,8 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
+import { PushToggle } from "@/modules/avisos/push-toggle";
 import { changeMyPassword } from "./actions";
 
-export function CuentaClient({ name, email, role }: { name: string; email: string; role: string }) {
+export function CuentaClient({ name, email, role, pushKey }: { name: string; email: string; role: string; pushKey: string }) {
   const [f, setF] = useState({ current: "", next: "", again: "" });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -19,6 +20,8 @@ export function CuentaClient({ name, email, role }: { name: string; email: strin
     <section className="glass panel" style={{ maxWidth: 520 }}>
       <h2>{name}</h2>
       <p className="muted small" style={{ marginTop: -4 }}>{email} · {role === "OWNER" ? "Dueña" : "Vendedora"}</p>
+      <h3>Avisos en este dispositivo</h3>
+      {pushKey ? <PushToggle publicKey={pushKey} /> : <p className="muted small">Los avisos al celular todavía no están configurados en el servidor.</p>}
       <h3>Cambiar mi clave</h3>
       <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
         <label className="field">Clave actual<input type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
