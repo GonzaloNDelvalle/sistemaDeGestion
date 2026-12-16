@@ -17,7 +17,7 @@ describe("resumen diario: cuándo sale", () => {
 });
 
 describe("emails", () => {
-  const base = { brand: "OL. Indumenti", day: "2026-12-15", salesCount: 0, salesTotal: 0, byChannel: [], refunded: 0, returnsToCheck: 0, outOfStock: 0, lowStock: 0, lowList: [], webToReview: 0 };
+  const base = { brand: "OL. Indumenti", url: "https://sistema.test", day: "2026-12-15", salesCount: 0, salesTotal: 0, byChannel: [], refunded: 0, returnsToCheck: 0, outOfStock: 0, lowStock: 0, lowList: [], webToReview: 0 };
   it("día sin ventas", () => {
     const m = buildSummaryEmail(base);
     expect(m.subject).toBe("OL. Indumenti: resumen del 15/12/2026");
@@ -29,6 +29,13 @@ describe("emails", () => {
     expect(m.html).toContain("A&lt;b&gt;");
     expect(m.html).toContain("Remera &lt;x&gt;");
     expect(m.html).not.toContain("<x>");
+  });
+  it("usa el mismo marco que la tienda: logo, volanta y botón", () => {
+    const h = buildSummaryEmail(base).html;
+    expect(h).toContain("https://sistema.test/logo.png");
+    expect(h).toContain("Resumen diario");
+    expect(h).toContain("Abrir el sistema");
+    expect(buildSummaryEmail({ ...base, color: "javascript:x" }).html).toContain("#3d2105");
   });
   it("diferencias", () => {
     const m = buildDiffEmail({ brand: "OL", status: "DIFFERENCES", diffCount: 3, stockDiffs: 2, missingInWeb: 0, unknownInSystem: 1, ordersWithoutSale: 0, failedEvents: 0, url: "https://x/ajustes" });

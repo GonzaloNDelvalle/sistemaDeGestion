@@ -14,7 +14,7 @@ async function claim(key: string): Promise<boolean> {
 }
 const safe = async (label: string, fn: () => Promise<unknown>) => { try { await fn(); } catch (e) { console.error(`aviso ${label}`, e); } };
 
-const prefs = () => db.settings.findUniqueOrThrow({ where: { id: "main" }, select: { pushStock: true, pushWebSale: true, pushWebIssue: true, emailDaily: true, emailDiffs: true, dailySummaryHour: true, defaultMinStock: true, brandName: true } });
+const prefs = () => db.settings.findUniqueOrThrow({ where: { id: "main" }, select: { pushStock: true, pushWebSale: true, pushWebIssue: true, emailDaily: true, emailDiffs: true, dailySummaryHour: true, defaultMinStock: true, brandName: true, primaryColor: true } });
 
 async function push(audience: Audience, p: PushPayload) { return sendPush(audience, p); }
 
@@ -75,7 +75,7 @@ export async function summaryData(): Promise<SummaryData> {
   const rows = variants.map((v) => ({ name: v.product.name, size: v.size.name, stock: v.stock, min: v.minStock ?? st.defaultMinStock }));
   const low = rows.filter((r) => r.stock > 0 && r.stock <= r.min).sort((a, b) => a.stock - b.stock);
   return {
-    brand: st.brandName, day: dayKeyAR(), salesCount: sales.length, salesTotal: sales.reduce((a, x) => a + Number(x.total), 0), byChannel: [...by.values()],
+    brand: st.brandName, color: st.primaryColor, url: (process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, ""), day: dayKeyAR(), salesCount: sales.length, salesTotal: sales.reduce((a, x) => a + Number(x.total), 0), byChannel: [...by.values()],
     refunded: Number(returns._sum.refundAmount ?? 0), returnsToCheck: toCheck, outOfStock: rows.filter((r) => r.stock <= 0).length, lowStock: low.length, lowList: low.slice(0, 10),
     webToReview: review + webEvents,
   };
@@ -101,7 +101,7 @@ export async function sendDiffAlert(run: { id: string; status: string; diffCount
   const row = await db.reconciliationRun.findUnique({ where: { id: run.id }, select: { detail: true } });
   const d = (row?.detail ?? {}) as Partial<ReconDetail>;
   const base = (process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
-  const mail = buildDiffEmail({ brand: s.brandName, status: run.status, diffCount: run.diffCount, error: d.error, stockDiffs: d.stockDiffs?.length ?? 0, missingInWeb: d.missingInWeb?.length ?? 0, unknownInSystem: d.unknownInSystem?.length ?? 0, ordersWithoutSale: d.ordersWithoutSale?.length ?? 0, failedEvents: d.failedEvents ?? 0, url: `${base}/ajustes` });
+  const mail = buildDiffEmail({ brand: s.brandName, color: s.primaryColor, status: run.status, diffCount: run.diffCount, error: d.error, stockDiffs: d.stockDiffs?.length ?? 0, missingInWeb: d.missingInWeb?.length ?? 0, unknownInSystem: d.unknownInSystem?.length ?? 0, ordersWithoutSale: d.ordersWithoutSale?.length ?? 0, failedEvents: d.failedEvents ?? 0, url: `${base}/ajustes` });
   if (s.pushWebIssue && (await claim(`diff-push:${run.id}`))) await push("OWNER", { title: mail.subject, body: "Mirá el detalle en Ajustes → Conexión web.", url: "/ajustes", tag: "recon" });
   if (!s.emailDiffs) return { sent: false, reason: "email apagado" };
   if (!(await claim(`diff:${run.id}`))) return { sent: false, reason: "ya enviado" };
