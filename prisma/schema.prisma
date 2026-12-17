@@ -40,7 +40,7 @@ model Settings {
   accentColor          String   @default("#8e5a35")
   attribute1Name       String   @default("Talle")
   attribute2Name       String?  @default("Color")
-  listSurchargePercent Decimal  @default(19.5) @db.Decimal(5, 2)
+  listSurchargePercent Decimal  @default(19.5) @db.Decimal(8, 5)
   priceRounding        Int      @default(1)
   skuPrefix            String?
   defaultMinStock      Int      @default(0)

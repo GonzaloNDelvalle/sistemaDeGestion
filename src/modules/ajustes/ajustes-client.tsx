@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { parseNum } from "@/lib/number";
+import { ars, cashDiscountFromSurcharge, listPrice, surchargeForCashDiscount } from "@/lib/money";
 import type { getAjustesData } from "./queries";
 import * as A from "./actions";
 import { Conexion } from "@/modules/conector/conexion-client";
@@ -72,11 +73,12 @@ function Suffix({ unit, children }: { unit: string; children: React.ReactNode })
 }
 
 function General({ data, run, pending }: { data: Data["general"]; run: RunFn; pending: boolean }) {
-  const [f, setF] = useState({ ...data, listSurchargePercent: String(data.listSurchargePercent), lowMarginPercent: String(data.lowMarginPercent), sellerMaxDiscount: String(data.sellerMaxDiscount), defaultMinStock: String(data.defaultMinStock) });
+  const [f, setF] = useState({ ...data, cashDiscountPercent: String(cashDiscountFromSurcharge(data.listSurchargePercent)).replace(".", ","), lowMarginPercent: String(data.lowMarginPercent), sellerMaxDiscount: String(data.sellerMaxDiscount), defaultMinStock: String(data.defaultMinStock) });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const sur = parseNum(f.listSurchargePercent) ?? 0;
+  const disc = parseNum(f.cashDiscountPercent);
+  const sur = disc == null ? NaN : surchargeForCashDiscount(disc);
   return (
-    <form className="ajx" onSubmit={(e) => { e.preventDefault(); run(() => A.saveGeneral(f), "Cambios guardados"); }}>
+    <form className="ajx" onSubmit={(e) => { e.preventDefault(); run(() => A.saveGeneral({ ...f, listSurchargePercent: Number.isFinite(sur) ? sur : "" }), "Cambios guardados"); }}>
       <header className="ajx-head"><h2>General</h2><p>Marca, precios y permisos del sistema.</p></header>
 
       <Card title="Marca" desc="Cómo se ve el sistema.">
@@ -86,9 +88,9 @@ function General({ data, run, pending }: { data: Data["general"]; run: RunFn; pe
       </Card>
 
       <Card title="Precios" desc="Cómo se calculan los precios de lista y cuándo avisar.">
-        <Row label="Recargo de lista" hint="Se suma al precio efectivo/transferencia en crédito, cuotas y Mercado Pago.">
-          <Suffix unit="%"><input inputMode="decimal" value={f.listSurchargePercent} onChange={set("listSurchargePercent")} /></Suffix></Row>
-        <p className="ajx-example">Un producto de <b>$ 20.000</b> en efectivo vale <b>$ {Math.round(20000 * (1 + sur / 100)).toLocaleString("es-AR")}</b> con tarjeta o Mercado Pago.</p>
+        <Row label="Descuento en efectivo / transferencia" hint="Cargás el precio en efectivo; el de lista (crédito, cuotas y Mercado Pago) se calcula para que el efectivo tenga justo este descuento.">
+          <Suffix unit="%"><input inputMode="decimal" value={f.cashDiscountPercent} onChange={set("cashDiscountPercent")} /></Suffix></Row>
+        <p className="ajx-example">Un producto de <b>$ 20.000</b> en efectivo vale <b>{Number.isFinite(sur) ? ars(listPrice(20000, sur)) : "—"}</b> con tarjeta o Mercado Pago.</p>
         <Row label="Margen bajo" hint="Por debajo de este margen aparece la alerta.">
           <Suffix unit="%"><input inputMode="decimal" value={f.lowMarginPercent} onChange={set("lowMarginPercent")} /></Suffix></Row>
       </Card>

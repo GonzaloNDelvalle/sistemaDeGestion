@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ars, listPrice } from "@/lib/money";
+import { ars, cashDiscountFromSurcharge, fmtPercent, listPrice } from "@/lib/money";
 import { confirmSale } from "@/modules/ventas/actions";
 import { calcSale } from "@/modules/ventas/pricing";
 import type { SaleChannel, SaleMethod, SaleVariant } from "@/modules/ventas/queries";
@@ -129,7 +129,7 @@ export function VentaMobile({ variants, categories, methods, channels, surcharge
               <div className="mx-chips" role="group" aria-label="Medio de pago" style={{ flexWrap: "wrap", overflow: "visible", margin: 0, padding: 0 }}>
                 {avail.map((m) => <button key={m.id} className={`mx-chip${methodId === m.id ? " on" : ""}`} aria-pressed={methodId === m.id} onClick={() => setMethod(m.id)}>{m.name}</button>)}
               </div>
-              {methods.find((m) => m.id === methodId)?.list && calc.total > calc.base && <p className="muted small" style={{ margin: "8px 0 0" }}>Incluye el recargo de lista (+{surcharge}%).</p>}
+              {methods.find((m) => m.id === methodId)?.list && calc.total > calc.base && <p className="muted small" style={{ margin: "8px 0 0" }}>Incluye el precio de lista (efectivo {fmtPercent(cashDiscountFromSurcharge(surcharge))} menos).</p>}
             </div>
             <div className="mx-total"><span className="muted">Total a cobrar</span><strong className="num">{ars(calc.total)}</strong></div>
             {err && <p className="mx-err" role="alert">{err}</p>}

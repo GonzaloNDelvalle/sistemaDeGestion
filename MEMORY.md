@@ -21,7 +21,7 @@ Idea a futuro: vender el sistema y webs a otros clientes.
 - Stack: Next.js 16 + React 19 + TS, Prisma 7.10 + Neon, Better Auth, Tailwind 4, RHF + Zod, Resend, Vitest, Playwright, Sentry, PWA + web-push, TanStack Table, Recharts, ExcelJS. pnpm.
 - Alojamiento: Vercel gratis + Neon gratis, sin depender de Vercel (`standalone`, crons HTTP con `CRON_SECRET`). Reintentos del outbox: envío inmediato con `after()` + reintento al usar el sistema + cron externo (cron-job.org). Un cron diario de Vercel para tareas diarias.
 - El sistema manda en catálogo, precio y stock; la web recibe productos como borrador. Vínculo por SKU. Stock por diferencias, outbox con reintentos, HMAC.
-- Precio base = efectivo/transferencia; lista = +19,5% configurable. Débito en el local paga precio ef/transf y el local absorbe la comisión. Crédito, cuotas y Mercado Pago pagan lista.
+- Precio base = efectivo/transferencia; lista = efectivo ÷ (1 − descuento en efectivo). Desde 17/12/2026 Ajustes pide el **descuento en efectivo (15 %)** y guarda el recargo equivalente con 5 decimales (17,64706 %; antes +19,5 %, que la web mostraba como 16 % off). Débito en el local paga precio ef/transf y el local absorbe la comisión. Crédito, cuotas y Mercado Pago pagan lista.
 - Canales configurables: Local (`L-`), Web (`W-`), Instagram (`IG-`). Instagram funciona como el local.
 - Roles: dueña (todo) y vendedora (sin costos ni ganancias).
 - Cambios y devoluciones en v1 (reintegro o saldo a favor); stock vuelve al recibir la prenda. Sin señas ni fiado.
@@ -121,3 +121,5 @@ Email probado de verdad. Push y pantallas: probar con sesión de la dueña (acti
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).
 - No modificar `olecommerce` desde este proyecto.
 - Documentación y textos de la interfaz en español.
+
+**Descuento en efectivo 15 % (17/12/2026, rama `fix/cash-discount-15`)**: `src/lib/money.ts` (`surchargeForCashDiscount`, `cashDiscountFromSurcharge`, `fmtPercent`, tests en `money.test.ts`). Ajustes > General > Precios pide "Descuento en efectivo / transferencia". Migración `recargo_preciso` amplía `listSurchargePercent` a DECIMAL(8,5) (solo tipo). Para aplicarlo: `pnpm db:deploy`, y en Ajustes poner 15 y guardar (eso recalcula las listas y republica el catálogo en la web).

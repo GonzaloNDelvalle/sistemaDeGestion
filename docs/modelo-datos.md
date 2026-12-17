@@ -10,7 +10,7 @@ Convenciones: ids `cuid`; `createdAt` y `updatedAt` en todas las tablas; dinero 
 **Settings** (una sola fila):
 - Marca: nombre, logo, color principal y secundario.
 - Atributos: `attribute1Name` ("Talle"), `attribute2Name` ("Color", opcional).
-- Precios: `listSurchargePercent` (recargo del precio de lista sobre ef/transf; OL: 19,5%), `priceRounding` (redondeo al peso).
+- Precios: `listSurchargePercent` (recargo del precio de lista sobre ef/transf, 5 decimales; en Ajustes se carga como descuento en efectivo: OL 15 % = 17,64706 %), `priceRounding` (redondeo al peso).
 - SKU: `skuPrefix` ("OI").
 - Stock mínimo por defecto (OL: 0), hora y email del resumen diario, % de margen bajo.
 

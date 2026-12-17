@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Pager, SearchBox, useUrlFilters } from "@/components/url-filters";
-import { ars, listPrice } from "@/lib/money";
+import { ars, cashDiscountFromSurcharge, fmtPercent, listPrice } from "@/lib/money";
 import { PRODUCT_PAGE } from "@/lib/paging";
 import { parseNum } from "@/lib/number";
 import type { ProductRow } from "./queries";
@@ -25,7 +25,7 @@ export function ProductosClient(props: Props) {
 
   return (
     <>
-      <div className="top"><div><h1>Productos</h1><p className="muted">Cargás el precio efectivo / transferencia; el de lista se calcula (+{surcharge}%).</p></div>
+      <div className="top"><div><h1>Productos</h1><p className="muted">Cargás el precio efectivo / transferencia; el de lista se calcula para que el efectivo tenga {fmtPercent(cashDiscountFromSurcharge(surcharge))} de descuento.</p></div>
         <button className="btn primary" onClick={() => setEdit("new")}>+ Nuevo producto</button></div>
       <section className="glass panel">
         <div className="filters">
@@ -92,7 +92,7 @@ function ProductDialog({ product, options, surcharge, rounding, defaultMin, onCl
         <label className="field">Nombre (como lo escribe la clienta)<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></label>
         <label className="field">Categoría<select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}><option value="">Elegí…</option>{options.categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
         <label className="field">Precio efectivo / transferencia<input inputMode="decimal" value={f.cash} onChange={(e) => setF({ ...f, cash: e.target.value })} /></label>
-        <p className="small" style={{ margin: 0, alignSelf: "center" }}>{f.noSurcharge ? "Precio único, sin recargo." : <>Precio de lista: <strong>{ars(listPrice(cash, surcharge, rounding))}</strong> (+{surcharge}%)</>}</p>
+        <p className="small" style={{ margin: 0, alignSelf: "center" }}>{f.noSurcharge ? "Precio único, sin recargo." : <>Precio de lista: <strong>{ars(listPrice(cash, surcharge, rounding))}</strong> (efectivo {fmtPercent(cashDiscountFromSurcharge(surcharge))} menos)</>}</p>
         <label className="field">Descuento (%)<input inputMode="decimal" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} /></label>
         <label className="field">Detalles internos<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} maxLength={500} placeholder="Tela, corte…" /></label>
       </div>

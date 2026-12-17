@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ars } from "@/lib/money";
 import { parseNum } from "@/lib/number";
-import { listPrice } from "@/lib/money";
+import { cashDiscountFromSurcharge, fmtPercent, listPrice } from "@/lib/money";
 import { CustomerPicker } from "./customer-picker";
 import { useVariantSearch } from "./use-variant-search";
 import type { SaleChannel, SaleCustomer, SaleMethod, SaleVariant } from "./queries";
@@ -82,7 +82,7 @@ export function VentaClient(props: { variants: SaleVariant[]; methods: SaleMetho
   return (
     <>
       <div className="top" style={{ marginTop: -8 }}>
-        <p className="muted" style={{ margin: 0 }}>Se arma a precio efectivo / transferencia; el recargo de lista (+{surcharge}%) se aplica según el medio de pago.</p>
+        <p className="muted" style={{ margin: 0 }}>Se arma a precio efectivo / transferencia; el precio de lista (efectivo {fmtPercent(cashDiscountFromSurcharge(surcharge))} menos) se aplica según el medio de pago.</p>
         <div className="pills" role="group" aria-label="Canal">{channels.map((c) => <button key={c.id} className={`pill${ch === c.id ? " on" : ""}`} aria-pressed={ch === c.id} onClick={() => { setCh(c.id); setErr(""); }}>{c.name}</button>)}</div>
       </div>
       <div className="sale-grid">
