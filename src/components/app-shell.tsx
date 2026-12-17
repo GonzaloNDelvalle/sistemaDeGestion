@@ -11,12 +11,14 @@ type Props = {
   brand: { name: string; primary: string; accent: string; logoUrl: string | null };
   user: { name: string; role: "OWNER" | "SELLER" };
   alerts: { title: string; sub: string; href?: string; tone?: "bad" | "warn" }[];
+  /** Panel de administración de la web conectada (solo la dueña). */
+  webAdminUrl?: string | null;
   children: React.ReactNode;
 };
 
 const ICON = { "/": "home", "/venta": "bag", "/ventas": "list", "/stock": "box", "/productos": "tag", "/clientas": "users", "/cambios": "swap", "/calculadora": "calc", "/ganancias": "trend", "/compras": "cart", "/gastos": "wallet", "/importar": "upload", "/ajustes": "cog" } as const;
 
-export function AppShell({ brand, user, alerts, children }: Props) {
+export function AppShell({ brand, user, alerts, webAdminUrl, children }: Props) {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
@@ -100,6 +102,11 @@ export function AppShell({ brand, user, alerts, children }: Props) {
         </nav>
         <div className="side-foot">
           <div className="side-user"><span className="avatar" aria-hidden="true">{initials}</span><div><b>{user.name}</b><span>{user.role === "OWNER" ? "Dueña" : "Vendedora"}</span></div></div>
+          {webAdminUrl && (
+            <a href={webAdminUrl} className="btn sm primary web-link" style={{ textAlign: "center" }}>
+              <Icon name="store" size={18} />Panel de la web<span aria-hidden="true">↗</span>
+            </a>
+          )}
           <Link href="/cuenta" className="btn sm" style={{ textAlign: "center" }}>Mi cuenta</Link>
           <Link href="/m" className="small only-m" style={{ display: "block", textAlign: "center" }}>Ir a la versión celular →</Link>
           <LogoutButton />

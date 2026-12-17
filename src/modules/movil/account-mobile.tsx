@@ -6,7 +6,7 @@ import { PushToggle } from "@/modules/avisos/push-toggle";
 import { authClient } from "@/lib/auth-client";
 import { Icon } from "./ui";
 
-export function MobileAccount({ name, email, owner, pushKey }: { name: string; email: string; owner: boolean; pushKey: string }) {
+export function MobileAccount({ name, email, owner, pushKey, webAdminUrl }: { name: string; email: string; owner: boolean; pushKey: string; webAdminUrl?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const initials = name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -20,6 +20,7 @@ export function MobileAccount({ name, email, owner, pushKey }: { name: string; e
       <section className="mx-card" style={{ padding: "6px 16px" }}>
         <Link href="/cuenta" className="mx-setrow"><Icon name="key" /><span className="t">Mi cuenta<span>Cambiar la clave y cerrar otras sesiones</span></span></Link>
         <Link href="/?full=1" className="mx-setrow"><Icon name="monitor" /><span className="t">Versión completa<span>Productos, compras, gastos, cambios, importar y más</span></span></Link>
+        {webAdminUrl && <a href={webAdminUrl} className="mx-setrow"><Icon name="store" /><span className="t">Panel de la web<span>Órdenes, productos y contenido de la tienda</span></span></a>}
       </section>
 
       <section className="mx-card">

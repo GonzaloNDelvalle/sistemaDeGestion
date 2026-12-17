@@ -12,6 +12,7 @@ const P: Record<string, string> = {
   check: "M5 12l5 5L20 7",
   user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   monitor: "M3 4h18v12H3zM8 20h8M12 16v4",
+  store: "M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6",
   download: "M12 3v12m0 0-4-4m4 4 4-4M4 21h16",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
