@@ -383,6 +383,7 @@ input.cell { border-radius: 12px; background: var(--surface); }
 .side-user b { display: block; font-size: 14px; line-height: 1.2; } .side-user span { font-size: 12px; color: var(--muted); }
 .side-foot { display: grid; gap: 8px; }
 .side-foot .btn { width: 100%; }
+.side-foot .web-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* Escritorio: la barra lateral queda siempre visible */
 @media (min-width: 1100px) {

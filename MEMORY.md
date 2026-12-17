@@ -117,6 +117,8 @@ Email probado de verdad. Push y pantallas: probar con sesión de la dueña (acti
 **URL (15/12/2026)**: el sistema ahora es https://gestion.olindumenti.com.ar (dominio agregado al proyecto Vercel; DNS en Vercel; `BETTER_AUTH_URL` de Production apunta ahí). La vieja `sistema-gestion-swart.vercel.app` sigue funcionando a propósito: la usan el cron de cron-job.org y la conexión con la web (en su Vercel). Migrar esos dos a la nueva URL cuando convenga. Cada dispositivo tiene que volver a iniciar sesión, reinstalar la app y reactivar los avisos. Mails del sistema con el estilo de la tienda (`emailShell` en `src/modules/avisos/format.ts`).
 **Pendiente**: FeeRule por cuotas, exportar a Excel desde pantallas nuevas, subir logo, Sentry (DSN), recargo de lista en cambios, usar `cashPrice` en la tienda OL; no archivar los productos de ejemplo de la web hasta que la clienta suba los reales.
 
+**Accesos cruzados con la web (17/12/2026, rama `feat/web-admin-link`, sin publicar)**: la dueña ve "Panel de la web" en el pie del menú y en Cuenta del celular. Sale de `WEB_ADMIN_URL` o, si falta, de `Connection.baseUrl` + `/admin` (`src/lib/web-link.ts`). La web tiene el acceso inverso en su rama `feat/admin-system-link`. Las cuentas siguen separadas (sin inicio de sesión único).
+
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).
 - No modificar `olecommerce` desde este proyecto.
