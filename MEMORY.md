@@ -128,3 +128,5 @@ La base y el conector ya soportaban un nivel de subcategorías en los dos lados 
 - Documentación y textos de la interfaz en español.
 
 **Descuento en efectivo 15 % (17/12/2026, rama `fix/cash-discount-15`)**: `src/lib/money.ts` (`surchargeForCashDiscount`, `cashDiscountFromSurcharge`, `fmtPercent`, tests en `money.test.ts`). Ajustes > General > Precios pide "Descuento en efectivo / transferencia". Migración `recargo_preciso` amplía `listSurchargePercent` a DECIMAL(8,5) (solo tipo). Para aplicarlo: `pnpm db:deploy`, y en Ajustes poner 15 y guardar (eso recalcula las listas y republica el catálogo en la web).
+
+**Paleta igual a la web (18/12/2026, rama `feat/web-palette`, sin publicar)**: solo CSS (`globals.css`, `m/mobile.css`). Texto ink `#15110e`, secundario `#57534d`, superficies blancas sobre paper `#faf7f2`, botón principal ink con hover espresso, foco y títulos chicos en chocolate (`--brand`), éxito olive `#5f6342`, aviso `#92400e`, sombras espresso, sin degradés. `--brand`/`--brand-2` siguen viniendo de Ajustes. Opcional no aplicado: tipografía Inter y esquinas de la web.
