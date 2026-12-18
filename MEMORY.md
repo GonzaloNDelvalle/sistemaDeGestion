@@ -1,7 +1,7 @@
 # Memoria del proyecto
 
 Resumen corto para retomar sin releer todo. Actualizar al terminar cada sesión de trabajo.
-Última actualización: 15/12/2026.
+Última actualización: 17/12/2026 (subcategorías).
 
 ## Qué es
 Sistema de gestión propio (stock, ventas, costos, ganancias, calculadora de precios) que funciona solo o conectado a una web. Una instalación por cliente, mismo código, todo configurable (nada de OL fijo en el código).
@@ -118,6 +118,9 @@ Email probado de verdad. Push y pantallas: probar con sesión de la dueña (acti
 **Pendiente**: FeeRule por cuotas, exportar a Excel desde pantallas nuevas, subir logo, Sentry (DSN), recargo de lista en cambios, usar `cashPrice` en la tienda OL; no archivar los productos de ejemplo de la web hasta que la clienta suba los reales.
 
 **Accesos cruzados con la web (17/12/2026, rama `feat/web-admin-link`, sin publicar)**: la dueña ve "Panel de la web" en el pie del menú y en Cuenta del celular. Sale de `WEB_ADMIN_URL` o, si falta, de `Connection.baseUrl` + `/admin` (`src/lib/web-link.ts`). La web tiene el acceso inverso en su rama `feat/admin-system-link`. Las cuentas siguen separadas (sin inicio de sesión único).
+
+## Subcategorías (17/12/2026, subido a main)
+La base y el conector ya soportaban un nivel de subcategorías en los dos lados (la web crea principal + sub por nombre al recibir el producto); faltaba la pantalla. Ahora Ajustes › Catálogo muestra el árbol, crea subcategorías, renombra y mueve (`saveCategory`; al renombrar o mover se reenvían a la web los productos afectados) y no deja borrar una principal con subcategorías. Los filtros de Productos/Stock/Venta incluyen las subcategorías (`categoryWhere` en `src/lib/categories.ts`); Ganancias y el respaldo muestran "Principal › Sub". Largos iguales a la web (`WEB_LIMITS`: talle 20, color 50, categoría 100) y color obligatorio en las variantes que van a la web (la web rechaza `attribute2` nulo). Se permiten productos directo en una principal con subcategorías (igual que la web). El reenvío es en lote (`queueProductsUpsert` en `conector/publish.ts`, transacción de 20 s) y saltea productos con variantes sin color (`sendableToWeb`), también en `publishCatalog`. Riesgo bajo aceptado: dos altas simultáneas podrían duplicar una principal (sin índice único parcial). **Regla: las categorías se manejan desde el sistema**, no desde el panel de la web. **Pendiente a mano en la web:** hay un "Denim" repetido (`/categoria/denim-2`). No se probó con sesión real (la base es la de producción); la tarjeta se probó con datos falsos en escritorio y 375 px.
 
 ## Reglas
 - No subir a Git la planilla, `.env` ni datos reales. La planilla vive fuera del repo (`C:\Proyectos\productosOL\`).

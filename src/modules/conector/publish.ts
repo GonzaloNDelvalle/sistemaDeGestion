@@ -6,6 +6,7 @@ import { listPrice } from "@/lib/money";
 import { effectiveCash } from "@/modules/ventas/pricing";
 import { enqueue, type Tx } from "./outbox";
 import { uuidFrom } from "./signing";
+import { sendableToWeb } from "./web-rules";
 
 const money = (n: number) => n.toFixed(2);
 
@@ -40,17 +41,42 @@ export function bodyFrom(p: ProductFull, s: SettingsRow) {
  * Anota el alta o la edición de un producto en la web. Productos que no se sincronizan y nunca se subieron no se envían;
  * si ya estaban en la web y se les apaga la opción, se envían como inactivos.
  */
-export async function queueProductUpsert(tx: Tx, productId: string) {
+export async function queueProductUpsert(tx: Tx, productId: string): Promise<boolean> {
+  return (await queueProductsUpsert(tx, [productId])).queued > 0;
+}
+
+const BATCH = 50;
+
+/**
+ * Lo mismo para varios productos, con pocas consultas (cargados de una vez): se usa al renombrar o mover una categoría,
+ * que puede tocar decenas de productos dentro de una transacción. Los productos con alguna variante sin color no se
+ * envían (la web los rechazaría) y se cuentan en `skipped`.
+ */
+export async function queueProductsUpsert(tx: Tx, productIds: readonly string[]): Promise<{ queued: number; skipped: number }> {
+  if (!productIds.length) return { queued: 0, skipped: 0 };
   const c = await tx.connection.findUnique({ where: { id: "main" } });
-  if (!c || !c.isEnabled || c.type !== "OL") return false;
-  const [settings, p, linked] = await Promise.all([
+  if (!c || !c.isEnabled || c.type !== "OL") return { queued: 0, skipped: 0 };
+  const ids = [...productIds];
+  const [settings, products, links] = await Promise.all([
     tx.settings.findUniqueOrThrow({ where: { id: "main" } }),
-    tx.product.findUnique({ where: { id: productId }, include: FULL }),
-    tx.externalLink.findUnique({ where: { entityType_localId: { entityType: "PRODUCT", localId: productId } } }),
+    tx.product.findMany({ where: { id: { in: ids } }, include: FULL }),
+    tx.externalLink.findMany({ where: { entityType: "PRODUCT", localId: { in: ids } }, select: { localId: true } }),
   ]);
-  if (!p || (!p.syncToWeb && !linked)) return false;
-  await enqueue(tx, "product.upsert", { externalKey: productId, body: bodyFrom(p, settings) } as unknown as Prisma.InputJsonValue);
-  return true;
+  const linked = new Set(links.map((l) => l.localId));
+  const wanted = products.filter((p) => p.syncToWeb || linked.has(p.id));
+  const ready = wanted.filter(sendableToWeb);
+  if (ready.length === 1) {
+    await enqueue(tx, "product.upsert", { externalKey: ready[0].id, body: bodyFrom(ready[0], settings) } as unknown as Prisma.InputJsonValue);
+  } else if (ready.length > 1) {
+    // createdAt creciente: el outbox despacha en orden estricto
+    const now = Date.now();
+    const rows = ready.map((p, i) => ({
+      direction: "OUT" as const, type: "product.upsert", eventId: randomUUID(), createdAt: new Date(now + i),
+      payload: { externalKey: p.id, body: bodyFrom(p, settings) } as unknown as Prisma.InputJsonValue,
+    }));
+    for (let i = 0; i < rows.length; i += BATCH) await tx.integrationEvent.createMany({ data: rows.slice(i, i + BATCH) });
+  }
+  return { queued: ready.length, skipped: wanted.length - ready.length };
 }
 
 /** Guarda los vínculos que devuelve la web y manda el stock inicial de las variantes que recién aparecen. */
@@ -90,7 +116,7 @@ export async function publishCatalog(): Promise<{ queued: number }> {
     db.externalLink.findMany({ where: { entityType: "PRODUCT" }, select: { localId: true } }),
   ]);
   const linked = new Set(links.map((l) => l.localId));
-  const rows = products.filter((p) => p.syncToWeb || linked.has(p.id)).map((p, i) => ({
+  const rows = products.filter((p) => (p.syncToWeb || linked.has(p.id)) && sendableToWeb(p)).map((p, i) => ({
     direction: "OUT" as const, type: "product.upsert", eventId: randomUUID(), createdAt: new Date(Date.now() + i),
     payload: { externalKey: p.id, body: bodyFrom(p, settings) } as unknown as Prisma.InputJsonValue,
   }));

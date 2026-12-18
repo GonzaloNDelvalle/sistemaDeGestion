@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { categoryLabel, categoryWhere } from "@/lib/categories";
 import type { Role } from "@/lib/session";
 import { customerIdsMatching, variantIdsMatching } from "@/lib/search";
 import { effectiveCash } from "./pricing";
@@ -14,7 +15,7 @@ export async function getSaleData(role: Role) {
   const [s, variants, categories, methods, channels] = await Promise.all([
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
     findSaleVariants({ q: "", cat: "", inStockOnly: false }),
-    db.category.findMany({ where: { products: { some: { status: "ACTIVE" } } }, include: { parent: true } }),
+    db.category.findMany({ where: { OR: [{ products: { some: { status: "ACTIVE" } } }, { children: { some: { products: { some: { status: "ACTIVE" } } } } }] }, include: { parent: true } }),
     db.paymentMethod.findMany({ where: { isActive: true, isSystem: false }, orderBy: { sortOrder: "asc" } }),
     db.salesChannel.findMany({ where: { isActive: true, kind: { not: "WEB" } }, orderBy: { id: "asc" } }),
   ]);
@@ -25,7 +26,7 @@ export async function getSaleData(role: Role) {
     canSeeFees: owner,
     maxDiscount: owner ? 100 : Number(s.sellerMaxDiscount),
     variants,
-    categories: categories.map((c) => ({ id: c.id, label: c.parent ? `${c.parent.name} › ${c.name}` : c.name })).sort((a, b) => a.label.localeCompare(b.label, "es")),
+    categories: categories.map((c) => ({ id: c.id, label: categoryLabel(c) })).sort((a, b) => a.label.localeCompare(b.label, "es")),
     methods: methods.map<SaleMethod>((m) => ({ id: m.id, name: m.name, list: m.priceType === "LIST", feePercent: owner ? Number(m.feePercent) : 0, onlyStore: m.onlyStore, isStoreCredit: m.isStoreCredit })),
     channels: channels.map<SaleChannel>((c) => ({ id: c.id, name: c.name, kind: c.kind as "STORE" | "DIRECT" })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)),
   };
@@ -36,7 +37,7 @@ export async function findSaleVariants({ q, cat, inStockOnly, take = 40 }: { q: 
   const [s, ids] = await Promise.all([db.settings.findUniqueOrThrow({ where: { id: "main" } }), variantIdsMatching(q)]);
   const variants = await db.variant.findMany({
     where: {
-      isActive: true, product: { status: "ACTIVE", ...(cat ? { categoryId: cat } : {}) },
+      isActive: true, product: { status: "ACTIVE", ...categoryWhere(cat) },
       ...(ids ? { id: { in: ids } } : {}), ...(inStockOnly ? { stock: { gt: 0 } } : {}),
     },
     orderBy: [{ product: { name: "asc" } }, { size: { sortOrder: "asc" } }], take,
@@ -44,7 +45,7 @@ export async function findSaleVariants({ q, cat, inStockOnly, take = 40 }: { q: 
   });
   return variants.map<SaleVariant>((v) => ({
     id: v.id, sku: v.sku, name: v.product.name,
-    category: v.product.category.parent ? `${v.product.category.parent.name} › ${v.product.category.name}` : v.product.category.name,
+    category: categoryLabel(v.product.category),
     size: v.size.name, color: v.color?.name ?? null, hex: v.color?.hexCode ?? null,
     cash: effectiveCash(Number(v.product.cashPrice), v.cashPriceOverride ? Number(v.cashPriceOverride) : null, Number(v.product.discountPercentage)),
     noSurcharge: v.product.noSurcharge, stock: v.stock, min: v.minStock ?? s.defaultMinStock,

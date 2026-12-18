@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { categoryLabel } from "@/lib/categories";
 import { buildReport, type ReturnIn, type SaleIn } from "./report";
 
 const AR = 3 * 3600_000;
@@ -22,22 +23,22 @@ export async function getGanancias(desdeRaw: string, hastaRaw: string) {
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
     db.sale.findMany({
       where: { status: "CONFIRMED", createdAt: range },
-      include: { channel: true, payments: { include: { method: true } }, lines: { include: { variant: { include: { product: { include: { category: true } } } } } } },
+      include: { channel: true, payments: { include: { method: true } }, lines: { include: { variant: { include: { product: { include: { category: { include: { parent: true } } } } } } } } },
     }),
     db.return.findMany({
       where: { status: { not: "CANCELLED" }, createdAt: range },
-      include: { lines: { include: { saleLine: true, variant: { include: { product: { include: { category: true } } } } } } },
+      include: { lines: { include: { saleLine: true, variant: { include: { product: { include: { category: { include: { parent: true } } } } } } } } },
     }),
     db.expense.findMany({ where: { voidedAt: null, date: range }, select: { amount: true, isFixed: true } }),
   ]);
   const saleIn: SaleIn[] = sales.map((x) => ({
     channel: x.channel.name, total: Number(x.total), fees: Number(x.feesTotal),
-    lines: x.lines.map((l) => ({ product: l.variant.product.name, category: l.variant.product.category.name, qty: l.quantity, lineTotal: Number(l.lineTotal), unitCost: l.unitCost ? Number(l.unitCost) : null })),
+    lines: x.lines.map((l) => ({ product: l.variant.product.name, category: categoryLabel(l.variant.product.category), qty: l.quantity, lineTotal: Number(l.lineTotal), unitCost: l.unitCost ? Number(l.unitCost) : null })),
     payments: x.payments.map((p) => ({ method: p.method.name, amount: Number(p.amount), fee: Number(p.feeAmount) })),
   }));
   const retIn: ReturnIn[] = returns.map((r) => ({
     amount: Number(r.amount),
-    lines: r.lines.map((l) => ({ product: l.variant.product.name, category: l.variant.product.category.name, qty: l.quantity, amount: Number(l.amount), unitCost: l.saleLine.unitCost ? Number(l.saleLine.unitCost) : null })),
+    lines: r.lines.map((l) => ({ product: l.variant.product.name, category: categoryLabel(l.variant.product.category), qty: l.quantity, amount: Number(l.amount), unitCost: l.saleLine.unitCost ? Number(l.saleLine.unitCost) : null })),
   }));
   const report = buildReport(saleIn, retIn, expenses.map((e) => ({ amount: Number(e.amount), isFixed: e.isFixed })));
   const low = Number(s.lowMarginPercent);

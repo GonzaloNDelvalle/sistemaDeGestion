@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { categoryLabel, categoryWhere } from "@/lib/categories";
 import { pageOf, PRODUCT_PAGE } from "@/lib/paging";
 import { productIdsMatching } from "@/lib/search";
 
@@ -15,7 +16,7 @@ export async function getProductos(f: ProductFilters) {
   const where = {
     status: f.archived ? ("ARCHIVED" as const) : ("ACTIVE" as const),
     ...(ids ? { id: { in: ids } } : {}),
-    ...(f.cat ? { categoryId: f.cat } : {}),
+    ...categoryWhere(f.cat),
     ...(f.noCost ? { variants: { some: { avgCost: null } } } : {}),
   };
   const total = await db.product.count({ where });
@@ -28,7 +29,7 @@ export async function getProductos(f: ProductFilters) {
     db.color.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
   ]);
   const rows: ProductRow[] = products.map((p) => ({
-    id: p.id, name: p.name, categoryId: p.categoryId, category: p.category.parent ? `${p.category.parent.name} › ${p.category.name}` : p.category.name,
+    id: p.id, name: p.name, categoryId: p.categoryId, category: categoryLabel(p.category),
     cashPrice: Number(p.cashPrice), discount: Number(p.discountPercentage), noSurcharge: p.noSurcharge, syncToWeb: p.syncToWeb, archived: p.status === "ARCHIVED", notes: p.notes ?? "",
     variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, sizeId: v.sizeId, size: v.size.name, colorId: v.colorId, color: v.color?.name ?? null, hex: v.color?.hexCode ?? null,
       priceOverride: v.cashPriceOverride ? Number(v.cashPriceOverride) : null, stock: v.stock, minStock: v.minStock, hasCost: v.avgCost != null })),
@@ -36,7 +37,7 @@ export async function getProductos(f: ProductFilters) {
   return {
     rows, total, page, pages,
     options: {
-      categories: categories.map((c) => ({ id: c.id, label: c.parent ? `${c.parent.name} › ${c.name}` : c.name })).sort((a, b) => a.label.localeCompare(b.label, "es")),
+      categories: categories.map((c) => ({ id: c.id, label: categoryLabel(c) })).sort((a, b) => a.label.localeCompare(b.label, "es")),
       sizes: sizes.map((x) => ({ id: x.id, name: x.name })), colors: colors.map((x) => ({ id: x.id, name: x.name, hex: x.hexCode })),
     },
     surcharge: Number(s.listSurchargePercent), rounding: s.priceRounding, defaultMin: s.defaultMinStock,

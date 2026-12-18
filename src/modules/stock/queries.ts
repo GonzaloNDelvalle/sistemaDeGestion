@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { categoryLabel, categoryWhere } from "@/lib/categories";
 import { pageOf, STOCK_PAGE } from "@/lib/paging";
 import { variantIdsMatching } from "@/lib/search";
 import type { Role } from "@/lib/session";
@@ -17,7 +18,7 @@ export async function getStock(role: Role, f: StockFilters) {
   const [s, ids, categories] = await Promise.all([
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
     variantIdsMatching(f.q),
-    db.category.findMany({ where: { products: { some: {} } }, include: { parent: true } }),
+    db.category.findMany({ where: { OR: [{ products: { some: {} } }, { children: { some: { products: { some: {} } } } }] }, include: { parent: true } }),
   ]);
   const def = s.defaultMinStock;
   const base = { isActive: true, product: { status: "ACTIVE" as const } };
@@ -25,7 +26,7 @@ export async function getStock(role: Role, f: StockFilters) {
   const where = {
     ...base,
     ...(ids ? { id: { in: ids } } : {}),
-    ...(f.cat ? { product: { status: "ACTIVE" as const, categoryId: f.cat } } : {}),
+    ...(f.cat ? { product: { status: "ACTIVE" as const, ...categoryWhere(f.cat) } } : {}),
     ...(f.est === "out" ? { stock: { lte: 0 } } : f.est === "low" ? low : {}),
   };
   const [total, units, outN, lowN, cost] = await Promise.all([
@@ -44,7 +45,7 @@ export async function getStock(role: Role, f: StockFilters) {
   });
   const rows: StockRow[] = variants.map((v) => ({
     id: v.id, sku: v.sku, product: v.product.name,
-    category: v.product.category.parent ? `${v.product.category.parent.name} › ${v.product.category.name}` : v.product.category.name,
+    category: categoryLabel(v.product.category),
     size: v.size.name, color: v.color?.name ?? null, hex: v.color?.hexCode ?? null,
     stock: v.stock, min: v.minStock ?? def, web: v.product.syncToWeb,
     cost: owner && v.avgCost ? Number(v.avgCost) : null,
@@ -52,7 +53,7 @@ export async function getStock(role: Role, f: StockFilters) {
   const c = cost?.[0];
   return {
     rows, total, page, pages, canSeeCosts: owner,
-    categories: categories.map((x) => ({ id: x.id, label: x.parent ? `${x.parent.name} › ${x.name}` : x.name })).sort((a, b) => a.label.localeCompare(b.label, "es")),
+    categories: categories.map((x) => ({ id: x.id, label: categoryLabel(x) })).sort((a, b) => a.label.localeCompare(b.label, "es")),
     kpis: { units: units._sum.stock ?? 0, low: lowN, out: outN, value: c ? Number(c.value) : 0, withCost: c ? Number(c.withCost) : 0, all: c ? Number(c.all) : 0 },
   };
 }

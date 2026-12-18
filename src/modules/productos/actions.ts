@@ -21,7 +21,7 @@ const variant = z.object({
 });
 const productSchema = z.object({
   id: z.string().nullable(),
-  name: z.string().trim().min(1, "Escribí el nombre").max(80),
+  name: z.string().trim().min(1, "Escribí el nombre").max(80, "Máximo 80 caracteres"),
   categoryId: z.string().min(1, "Elegí una categoría"),
   cashPrice: money.pipe(z.number().positive("El precio efectivo/transferencia debe ser mayor a 0").max(100_000_000)),
   discountPercentage: money.pipe(z.number().min(0).max(100)),
@@ -39,6 +39,8 @@ export async function saveProduct(input: unknown): Promise<Result> {
   const d = p.data;
   const combo = (v: { sizeId: string; colorId: string | null }) => `${v.sizeId}|${v.colorId ?? ""}`;
   if (new Set(d.variants.map(combo)).size !== d.variants.length) return fail("Hay dos variantes con el mismo talle y color");
+  // La web exige color en cada variante: sin color, rechaza el producto entero.
+  if (d.syncToWeb && !d.archived && d.variants.some((v) => !v.colorId)) return fail("Para enviarlo a la web, cada variante necesita un color. Elegí el color o desmarcá \"Enviar a la web\".");
 
   return db.$transaction(async (tx) => {
     const [settings, category] = await Promise.all([tx.settings.findUniqueOrThrow({ where: { id: "main" } }), tx.category.findUnique({ where: { id: d.categoryId } })]);

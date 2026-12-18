@@ -1,12 +1,13 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { buildCategoryTree } from "@/lib/categories";
 import { emailConfigured, pushConfigured, vapidPublicKey } from "@/modules/avisos/channels";
 import { getConexionData } from "@/modules/conector/queries";
 
 export async function getAjustesData() {
   const [s, categories, sizes, colors, users, conexion, methods] = await Promise.all([
     db.settings.findUniqueOrThrow({ where: { id: "main" } }),
-    db.category.findMany({ where: { parentId: null }, orderBy: { name: "asc" }, include: { _count: { select: { products: true } } } }),
+    db.category.findMany({ select: { id: true, name: true, parentId: true, _count: { select: { products: true } } } }),
     db.size.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { variants: true } } } }),
     db.color.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { variants: true } } } }),
     db.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, email: true, role: true, isActive: true } }),
@@ -26,7 +27,7 @@ export async function getAjustesData() {
       pushReady: pushConfigured(), emailReady: emailConfigured(), publicKey: vapidPublicKey(),
       devices: await db.pushSubscription.count(), ownerEmails: users.filter((u) => u.role === "OWNER" && u.isActive).map((u) => u.email),
     },
-    categories: categories.map((c) => ({ id: c.id, name: c.name, used: c._count.products > 0 })),
+    categories: buildCategoryTree(categories.map((c) => ({ id: c.id, name: c.name, parentId: c.parentId, products: c._count.products }))),
     sizes: sizes.map((x) => ({ id: x.id, name: x.name, used: x._count.variants > 0 })),
     colors: colors.map((x) => ({ id: x.id, name: x.name, hex: x.hexCode, used: x._count.variants > 0 })),
     users,

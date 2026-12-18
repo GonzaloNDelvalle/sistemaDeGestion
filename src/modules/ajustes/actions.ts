@@ -1,15 +1,16 @@
 "use server";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
-import { dispatchPending } from "@/modules/conector/outbox";
-import { publishCatalog } from "@/modules/conector/publish";
+import { dispatchPending, kickOutbox } from "@/modules/conector/outbox";
+import { publishCatalog, queueProductsUpsert } from "@/modules/conector/publish";
+import { checkCategoryPlacement, type CategoryRow } from "@/lib/categories";
 import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { SETTINGS_TAG } from "@/lib/settings";
 import { normalizeKey, skuCodeFrom } from "@/lib/text";
-import { colorSchema, generalSchema, nameSchema, userSchema } from "./schemas";
+import { categorySchema, colorSchema, generalSchema, sizeSchema, userSchema } from "./schemas";
 
 export type Result = { ok: true } | { ok: false; error: string };
 const fail = (error: string): Result => ({ ok: false, error });
@@ -33,25 +34,48 @@ export async function saveGeneral(input: unknown): Promise<Result> {
   return { ok: true };
 }
 
-export async function addCategory(input: unknown): Promise<Result> {
+async function categoryRows(): Promise<CategoryRow[]> {
+  const rows = await db.category.findMany({ select: { id: true, name: true, parentId: true, _count: { select: { products: true } } } });
+  return rows.map((r) => ({ id: r.id, name: r.name, parentId: r.parentId, products: r._count.products }));
+}
+
+/** Alta, cambio de nombre o cambio de principal. Un solo nivel de subcategorías, igual que la web. */
+export async function saveCategory(input: unknown): Promise<Result> {
   await requireRole("OWNER");
-  const p = nameSchema.safeParse(input);
+  const p = categorySchema.safeParse(input);
   if (!p.success) return fail(firstError(p.error));
-  const exists = (await db.category.findMany({ where: { parentId: null }, select: { name: true } })).some((c) => normalizeKey(c.name) === normalizeKey(p.data));
-  if (exists) return fail("Esa categoría ya existe");
-  await db.category.create({ data: { name: p.data, skuCode: skuCodeFrom(p.data, 3) } });
+  const d = p.data;
+  const rows = await categoryRows();
+  const current = d.id ? rows.find((r) => r.id === d.id) : null;
+  if (d.id && !current) return fail("La categoría no existe");
+  const problem = checkCategoryPlacement(rows, d);
+  if (problem) return fail(problem);
+  if (!current) {
+    await db.category.create({ data: { name: d.name, parentId: d.parentId, skuCode: skuCodeFrom(d.name, 3) } });
+    return { ok: true };
+  }
+  if (current.name === d.name && current.parentId === d.parentId) return { ok: true };
+  // El código de SKU no cambia: los SKU son fijos. La web vincula la categoría por nombre, así que se le reenvían
+  // los productos de esta categoría (y de sus subcategorías, porque cambió el nombre de su principal).
+  const queued = await db.$transaction(async (tx) => {
+    await tx.category.update({ where: { id: current.id }, data: { name: d.name, parentId: d.parentId } });
+    const products = await tx.product.findMany({ where: { OR: [{ categoryId: current.id }, { category: { parentId: current.id } }] }, select: { id: true } });
+    return queueProductsUpsert(tx, products.map((pr) => pr.id));
+  }, { timeout: 20_000 });
+  if (queued.queued) kickOutbox();
   return { ok: true };
 }
 export async function deleteCategory(id: string): Promise<Result> {
   await requireRole("OWNER");
+  if (await db.category.count({ where: { parentId: id } })) return fail("Tiene subcategorías: quitalas o movelas primero");
   if (await db.product.count({ where: { categoryId: id } })) return fail("Hay productos en esta categoría");
-  await db.category.deleteMany({ where: { id, children: { none: {} } } });
-  return { ok: true };
+  const r = await db.category.deleteMany({ where: { id } });
+  return r.count ? { ok: true } : fail("La categoría no existe");
 }
 
 export async function addSize(input: unknown): Promise<Result> {
   await requireRole("OWNER");
-  const p = nameSchema.safeParse(input);
+  const p = sizeSchema.safeParse(input);
   if (!p.success) return fail(firstError(p.error));
   const all = await db.size.findMany({ select: { name: true, sortOrder: true } });
   if (all.some((s) => normalizeKey(s.name) === normalizeKey(p.data))) return fail("Ese talle ya existe");

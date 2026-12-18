@@ -3,11 +3,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { parseNum } from "@/lib/number";
 import { ars, cashDiscountFromSurcharge, listPrice, surchargeForCashDiscount } from "@/lib/money";
+import { WEB_LIMITS } from "@/lib/categories";
 import type { getAjustesData } from "./queries";
 import * as A from "./actions";
 import { Conexion } from "@/modules/conector/conexion-client";
 import * as AV from "@/modules/avisos/actions";
 import { PushToggle } from "@/modules/avisos/push-toggle";
+import { CategoriasCard } from "./categorias-card";
 
 type Data = Awaited<ReturnType<typeof getAjustesData>>;
 const TABS = [["general", "General"], ["catalogo", "Catálogo"], ["comisiones", "Comisiones"], ["usuarios", "Usuarios"], ["alertas", "Alertas"], ["web", "Conexión web"]] as const;
@@ -115,32 +117,29 @@ function General({ data, run, pending }: { data: Data["general"]; run: RunFn; pe
 }
 
 function Catalogo({ data, run, pending }: { data: Data; run: RunFn; pending: boolean }) {
-  const [cat, setCat] = useState(""), [size, setSize] = useState(""), [color, setColor] = useState(""), [hex, setHex] = useState("#cccccc");
+  const [size, setSize] = useState(""), [color, setColor] = useState(""), [hex, setHex] = useState("#cccccc");
   const chip = (k: string, label: string, used: boolean, onDel: () => void, swatch?: string) => (
     <span className="chip" key={k} title={used ? "En uso: no se puede quitar" : undefined}>{swatch && <i className="sw2" style={{ background: swatch }} />}{label}
       {!used && <button type="button" aria-label={`Quitar ${label}`} disabled={pending} onClick={onDel}>✕</button>}</span>
   );
-  const adder = (label: string, value: string, setValue: (v: string) => void, add: () => void, lead?: React.ReactNode) => (
+  const adder = (label: string, value: string, setValue: (v: string) => void, add: () => void, max: number, lead?: React.ReactNode) => (
     <form className="ajx-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
       {lead}
-      <input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)} maxLength={40} />
+      <input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)} maxLength={max} />
       <button className="btn primary sm" disabled={pending || !value.trim()}>Agregar</button>
     </form>
   );
   return (
     <div className="ajx">
       <header className="ajx-head"><h2>Catálogo</h2><p>Las categorías, talles y colores que se usan al cargar productos. No se puede quitar lo que ya usa algún producto.</p></header>
-      <Card title={`Categorías · ${data.categories.length}`}>
-        <div className="chips">{data.categories.map((c) => chip(c.id, c.name, c.used, () => run(() => A.deleteCategory(c.id), "Categoría quitada")))}</div>
-        {adder("Nueva categoría", cat, setCat, () => run(() => A.addCategory(cat), "Categoría agregada", () => setCat("")))}
-      </Card>
+      <CategoriasCard tree={data.categories} run={run} pending={pending} />
       <Card title={`Talles · ${data.sizes.length}`}>
         <div className="chips">{data.sizes.map((s) => chip(s.id, s.name, s.used, () => run(() => A.deleteSize(s.id), "Talle quitado")))}</div>
-        {adder("Nuevo talle", size, setSize, () => run(() => A.addSize(size), "Talle agregado", () => setSize("")))}
+        {adder("Nuevo talle", size, setSize, () => run(() => A.addSize(size), "Talle agregado", () => setSize("")), WEB_LIMITS.size)}
       </Card>
       <Card title={`Colores · ${data.colors.length}`} desc="Cada color tiene una muestra para reconocerlo de un vistazo.">
         <div className="chips">{data.colors.map((c) => chip(c.id, c.name, c.used, () => run(() => A.deleteColor(c.id), "Color quitado"), c.hex))}</div>
-        {adder("Nuevo color", color, setColor, () => run(() => A.addColor({ name: color, hex }), "Color agregado", () => setColor("")),
+        {adder("Nuevo color", color, setColor, () => run(() => A.addColor({ name: color, hex }), "Color agregado", () => setColor("")), WEB_LIMITS.color,
           <input type="color" aria-label="Muestra del color" className="ajx-swatch" value={hex} onChange={(e) => setHex(e.target.value)} />)}
       </Card>
     </div>

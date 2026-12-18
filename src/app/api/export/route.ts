@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { db } from "@/lib/db";
+import { categoryLabel } from "@/lib/categories";
 import { getCurrentUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -44,7 +45,7 @@ export async function GET() {
   ], variants.map((v) => {
     const cash = Math.round((n(v.cashPriceOverride) ?? Number(v.product.cashPrice)) * (1 - Number(v.product.discountPercentage) / 100));
     const c = v.product.category;
-    return [v.sku, v.product.name, c.parent ? `${c.parent.name} › ${c.name}` : c.name, v.size.name, v.color?.name ?? "", cash, v.product.noSurcharge ? cash : Math.round(cash * (1 + sur / 100)),
+    return [v.sku, v.product.name, categoryLabel(c), v.size.name, v.color?.name ?? "", cash, v.product.noSurcharge ? cash : Math.round(cash * (1 + sur / 100)),
       n(v.product.discountPercentage), n(v.cashPriceOverride), v.product.noSurcharge ? "Sí" : "No", v.product.syncToWeb ? "Sí" : "No", v.stock, v.minStock ?? settings.defaultMinStock, n(v.avgCost), v.isActive && v.product.status === "ACTIVE" ? "Activo" : "Archivado"];
   }));
 

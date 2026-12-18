@@ -248,7 +248,20 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 .ajx-add { display: flex; gap: 8px; align-items: center; padding: 4px 0 14px; }
 .ajx-add input:not([type=color]) { flex: 1; }
 .ajx-add .btn { flex: none; }
+/* Categorías: principal con sus subcategorías debajo */
+.cat-tree, .cat-tree ul { list-style: none; margin: 0; padding: 0; }
+.cat-tree { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 0 12px; }
+.cat-tree ul { margin: 4px 0 2px 18px; padding-left: 12px; border-left: 2px solid rgba(61,33,5,.12); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.cat-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 40px; padding: 4px 6px 4px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(61,33,5,.1); }
+.cat-tree li.on > .cat-line { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(142,90,53,.14); }
+.cat-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.cat-actions { margin-left: auto; display: flex; gap: 6px; flex: none; }
+.cat-line .small { white-space: nowrap; }
+/* Grilla con columnas minmax(0, …): ni un nombre largo ni una opción larga del selector ensanchan la pantalla */
+.ajx-add.cat-add { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto; }
+.cat-add select { width: 100%; min-width: 0; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(61,33,5,.14); background: rgba(255,255,255,.85); font: inherit; font-size: 15px; text-overflow: ellipsis; }
 @media (max-width: 640px) { .ajx-row { grid-template-columns: 1fr; } .ajx-ctl { justify-content: flex-start; } }
+@media (max-width: 640px) { .ajx-add.cat-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ajx-add.cat-add input { grid-column: 1 / -1; } .ajx-add.cat-add select { grid-column: 1 / -1; } }
 .ajx input, .ajx-suffix { box-sizing: border-box; min-width: 0; max-width: 100%; }
 .ajx-ctl { min-width: 0; }
 
